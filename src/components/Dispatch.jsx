@@ -636,8 +636,9 @@ export default function Dispatch({ app, lang, token, query: externalQuery, onQue
 
         <div className="app-table-scroll">
           <div className="app-table">
-            <div className="app-table-head" style={{ gridTemplateColumns: '1fr 1.3fr 1fr .8fr .9fr 1.2fr .8fr 1fr' }}>
+            <div className="app-table-head" style={{ gridTemplateColumns: '1fr .75fr 1.3fr 1fr .8fr .9fr 1.1fr .7fr .9fr' }}>
               <span>{d.cols.tracking}</span>
+              <span>{d.cols.clientType || 'Tipo'}</span>
               <span>{d.cols.route}</span>
               <span>{d.cols.recipient}</span>
               <span>{d.cols.service}</span>
@@ -655,7 +656,7 @@ export default function Dispatch({ app, lang, token, query: externalQuery, onQue
               const style = STATUS_COLORS[s.status] || STATUS_COLORS.pending
               const next = NEXT_STATUS[s.status]
               return (
-                <div key={s.id} className="app-table-row" style={{ gridTemplateColumns: '1fr 1.3fr 1fr .8fr .9fr 1.2fr .8fr 1fr', alignItems: 'center' }}>
+                <div key={s.id} className="app-table-row" style={{ gridTemplateColumns: '1fr .75fr 1.3fr 1fr .8fr .9fr 1.1fr .7fr .9fr', alignItems: 'center' }}>
                   <span className="app-table-id" title={s.tracking_number}>
                     <button
                       onClick={() => setSelected(s)}
@@ -669,6 +670,14 @@ export default function Dispatch({ app, lang, token, query: externalQuery, onQue
                     {(s.packages || []).some(p => p.fragile) && (
                       <span style={{ marginLeft: 8, background: '#C0392B', color: '#fff', padding: '2px 7px', borderRadius: 4, fontSize: 9.5, fontWeight: 800 }}>FRÁGIL</span>
                     )}
+                  </span>
+                  <span className="app-table-text">
+                    <span style={{
+                      display: 'inline-flex', padding: '3px 9px', borderRadius: 100,
+                      fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase',
+                      background: s.client_type === 'empresa' ? 'rgba(123,63,242,.1)' : 'rgba(0,166,150,.1)',
+                      color: s.client_type === 'empresa' ? '#5E2AC7' : '#067A70',
+                    }}>{s.client_type === 'empresa' ? (app.ship?.typeEmpresa || 'Empresa') : (app.ship?.typePersona || 'Persona')}</span>
                   </span>
                   <span className="app-table-text" title={`${s.origin || ''} → ${s.destination || ''}`}>
                     {s.origin || '—'} → {s.destination || '—'}

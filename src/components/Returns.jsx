@@ -19,7 +19,9 @@ const T_ES = {
   subtitle: 'Envíos rechazados, devueltos o cancelados por el cliente. Revise cada caso, contacte al cliente y marque la revisión.',
   loading: 'Cargando devoluciones…',
   empty: 'No hay devoluciones pendientes ni registradas.',
-  cols: ['Guía', 'Cliente', 'Estado', 'Recobro', 'Revisión', 'Acciones'],
+  cols: ['Guía', 'Cliente', 'Tipo', 'Estado', 'Recobro', 'Revisión', 'Acciones'],
+  typeEmpresa: 'Empresa',
+  typePersona: 'Persona',
   status: {
     failed_attempt: 'Intento fallido',
     incident: 'Incidencia',
@@ -114,7 +116,9 @@ const T_EN = {
   subtitle: 'Shipments rejected, returned or cancelled by the client. Review each case, contact the client and mark the review.',
   loading: 'Loading returns…',
   empty: 'No pending or recorded returns.',
-  cols: ['Tracking', 'Client', 'Status', 'Recovery fee', 'Review', 'Actions'],
+  cols: ['Tracking', 'Client', 'Type', 'Status', 'Recovery fee', 'Review', 'Actions'],
+  typeEmpresa: 'Company',
+  typePersona: 'Individual',
   status: {
     failed_attempt: 'Failed attempt',
     incident: 'Incident',
@@ -209,7 +213,9 @@ const T_ZH = {
   subtitle: '客户拒收、退回或取消的货件。审核每个案例，联系客户并标记审核状态。',
   loading: '正在加载退货…',
   empty: '暂无退货记录。',
-  cols: ['运单号', '客户', '状态', '回收费用', '审核', '操作'],
+  cols: ['运单号', '客户', '类型', '状态', '回收费用', '审核', '操作'],
+  typeEmpresa: '企业',
+  typePersona: '个人',
   status: {
     failed_attempt: '投递失败',
     incident: '异常',
@@ -525,6 +531,14 @@ export default function Returns({ token, lang, canReview = false, canEdit = fals
                     <td style={tdStyle}>
                       <div style={{ color: '#10233F' }}>{clientName(s)}</div>
                       <div style={{ fontSize: 11.5, color: '#8B9DBA' }}>{contactPhone(s) || '—'}</div>
+                    </td>
+                    <td style={tdStyle}>
+                      <span style={{
+                        display: 'inline-block', padding: '3px 10px', borderRadius: 100,
+                        fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase',
+                        background: s.client_type === 'empresa' ? 'rgba(123,63,242,.1)' : 'rgba(0,166,150,.1)',
+                        color: s.client_type === 'empresa' ? '#5E2AC7' : '#067A70',
+                      }}>{s.client_type === 'empresa' ? T.typeEmpresa : T.typePersona}</span>
                     </td>
                     <td style={tdStyle}>
                       <span style={{

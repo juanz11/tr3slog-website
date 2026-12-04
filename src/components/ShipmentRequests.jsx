@@ -8,7 +8,9 @@ const I18N = {
     sub: 'Solicitudes de conductores para tomar envíos sin asignar y avisos de clientes para entregas de mismo día.',
     filterAll: 'Todas',
     filters: { pending: 'Pendientes', approved: 'Aprobadas', rejected: 'Rechazadas' },
-    cols: ['Guía', 'Ruta', 'Tipo', 'Solicitante', 'Mensaje', 'Estado', ''],
+    cols: ['Guía', 'Ruta', 'Tipo', 'Tipo cliente', 'Solicitante', 'Mensaje', 'Estado', ''],
+    typeEmpresa: 'Empresa',
+    typePersona: 'Persona',
     empty: 'No hay solicitudes.',
     approve: 'Aprobar',
     reject: 'Rechazar',
@@ -51,7 +53,9 @@ const I18N = {
     sub: 'Driver requests to take unassigned shipments and client same-day priority notices.',
     filterAll: 'All',
     filters: { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' },
-    cols: ['Tracking', 'Route', 'Type', 'Requester', 'Message', 'Status', ''],
+    cols: ['Tracking', 'Route', 'Type', 'Client type', 'Requester', 'Message', 'Status', ''],
+    typeEmpresa: 'Company',
+    typePersona: 'Individual',
     empty: 'No requests.',
     approve: 'Approve',
     reject: 'Reject',
@@ -94,7 +98,9 @@ const I18N = {
     sub: '司机请求接取未分配货件，以及客户的当日达优先通知。',
     filterAll: '全部',
     filters: { pending: '待处理', approved: '已批准', rejected: '已拒绝' },
-    cols: ['追踪号', '路线', '类型', '申请人', '留言', '状态', ''],
+    cols: ['追踪号', '路线', '类型', '客户类型', '申请人', '留言', '状态', ''],
+    typeEmpresa: '企业',
+    typePersona: '个人',
     empty: '暂无请求。',
     approve: '批准',
     reject: '拒绝',
@@ -311,6 +317,14 @@ export default function ShipmentRequests({ app, lang, token }) {
                       <td style={{ padding: '14px 16px' }}>{route}</td>
                       <td style={{ padding: '14px 16px' }}>
                         <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 100, background: typeColor.bg, color: typeColor.fg, fontSize: 12, fontWeight: 700 }}>{d.types[type] || type}</span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{
+                          display: 'inline-block', padding: '3px 10px', borderRadius: 100,
+                          fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase',
+                          background: s.client_type === 'empresa' ? 'rgba(123,63,242,.1)' : 'rgba(0,166,150,.1)',
+                          color: s.client_type === 'empresa' ? '#5E2AC7' : '#067A70',
+                        }}>{s.client_type === 'empresa' ? d.typeEmpresa : d.typePersona}</span>
                       </td>
                       <td style={{ padding: '14px 16px' }}>{requester}</td>
                       <td style={{ padding: '14px 16px', color: '#6C82A6' }}>{req.message || '—'}</td>

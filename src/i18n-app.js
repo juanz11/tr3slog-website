@@ -459,7 +459,7 @@ export const appI18n = {
       },
       unassigned: 'Sin asignar',
       updating: 'Actualizando…',
-      cols: { tracking: 'Guía', route: 'Ruta', recipient: 'Receptor', service: 'Servicio', status: 'Estado', driver: 'Conductor', updatedAt: 'Actualizado', actions: '' },
+      cols: { tracking: 'Guía', route: 'Ruta', recipient: 'Receptor', service: 'Servicio', status: 'Estado', driver: 'Conductor', updatedAt: 'Actualizado', clientType: 'Tipo cliente', actions: '' },
       statuses: {
         pending: 'Solicitud recibida',
         assigned: 'Conductor asignado',
@@ -1195,7 +1195,7 @@ export const appI18n = {
       },
       unassigned: 'Unassigned',
       updating: 'Updating…',
-      cols: { tracking: 'Tracking', route: 'Route', recipient: 'Recipient', service: 'Service', status: 'Status', driver: 'Driver', updatedAt: 'Updated', actions: '' },
+      cols: { tracking: 'Tracking', route: 'Route', recipient: 'Recipient', service: 'Service', status: 'Status', driver: 'Driver', updatedAt: 'Updated', clientType: 'Client type', actions: '' },
       statuses: {
         pending: 'Request received',
         assigned: 'Driver assigned',
@@ -1902,7 +1902,7 @@ export const appI18n = {
       },
       unassigned: '未分配',
       updating: '更新中…',
-      cols: { tracking: '运单号', route: '路线', recipient: '收件人', service: '服务', status: '状态', driver: '司机', updatedAt: '更新时间', actions: '' },
+      cols: { tracking: '运单号', route: '路线', recipient: '收件人', service: '服务', status: '状态', driver: '司机', updatedAt: '更新时间', clientType: '客户类型', actions: '' },
       statuses: {
         pending: '已收到请求',
         assigned: '已分配司机',
