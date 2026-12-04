@@ -386,6 +386,12 @@ export const api = {
     body: JSON.stringify(data),
   }).then(handle),
 
+  createPaymentIntent: (data, token) => fetch(`${API_URL}/payments/intent`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
   createShipment: (data, token) => fetch(`${API_URL}/shipments`, {
     method: 'POST',
     headers: headers(token),

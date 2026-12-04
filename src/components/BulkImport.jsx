@@ -28,6 +28,14 @@ const T = {
     aiFallback: 'La IA no estuvo disponible; se usó mapeo automático. Revisa bien antes de importar.',
     warnings: 'Advertencias',
     missing: 'Columnas o datos que podrían faltar',
+    unrecognized: 'Columnas del archivo que no se usaron',
+    template: 'Descargar plantilla Excel',
+    templateSub: 'Formato ideal con ejemplo — la IA acepta cualquier estructura, pero esta evita ambigüedades',
+    statusOk: 'Completo',
+    statusMissing: (n) => `${n} dato${n > 1 ? 's' : ''} falta${n > 1 ? 'n' : ''}`,
+    falta: 'falta',
+    onlyComplete: 'Importar solo completas',
+    fieldLabels: { recipient_name: 'nombre', recipient_phone: 'teléfono', recipient_address: 'dirección', recipient_city: 'ciudad', destination: 'destino' },
     colDest: 'Destino',
     colRecipient: 'Destinatario',
     colPhone: 'Teléfono',
@@ -73,6 +81,14 @@ const T = {
     aiFallback: 'AI was unavailable; automatic mapping was used. Review carefully before importing.',
     warnings: 'Warnings',
     missing: 'Columns or data that may be missing',
+    unrecognized: 'File columns that were not used',
+    template: 'Download Excel template',
+    templateSub: 'Ideal format with example — AI accepts any structure, but this avoids ambiguity',
+    statusOk: 'Complete',
+    statusMissing: (n) => `${n} missing field${n > 1 ? 's' : ''}`,
+    falta: 'missing',
+    onlyComplete: 'Import complete rows only',
+    fieldLabels: { recipient_name: 'name', recipient_phone: 'phone', recipient_address: 'address', recipient_city: 'city', destination: 'destination' },
     colDest: 'Destination',
     colRecipient: 'Recipient',
     colPhone: 'Phone',
@@ -118,6 +134,14 @@ const T = {
     aiFallback: 'AI 不可用，使用了自动映射。导入前请仔细检查。',
     warnings: '警告',
     missing: '可能缺失的列或数据',
+    unrecognized: '未使用的文件列',
+    template: '下载 Excel 模板',
+    templateSub: '理想格式含示例 — AI 接受任意结构，但此模板避免歧义',
+    statusOk: '完整',
+    statusMissing: (n) => `缺少 ${n} 项`,
+    falta: '缺少',
+    onlyComplete: '仅导入完整行',
+    fieldLabels: { recipient_name: '姓名', recipient_phone: '电话', recipient_address: '地址', recipient_city: '城市', destination: '目的地' },
     colDest: '目的地',
     colRecipient: '收件人',
     colPhone: '电话',
@@ -161,7 +185,8 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
   const [senderMode, setSenderMode] = React.useState('saved')
   const [senderAddrId, setSenderAddrId] = React.useState('')
   const [sender, setSender] = React.useState({ name: '', address: '', city: '', country: '', zip: '', phone: '', email: '' })
-  const [parsed, setParsed] = React.useState(null) // {shipments, warnings, missing_columns, ai_used}
+  const [parsed, setParsed] = React.useState(null) // {shipments, warnings, missing_columns, unrecognized_columns, ai_used}
+  const [excluded, setExcluded] = React.useState({}) // idx -> true (fila omitida del preview)
   const [prohibitedDocId, setProhibitedDocId] = React.useState(null)
   const [progress, setProgress] = React.useState({ i: 0, total: 0 })
   const [results, setResults] = React.useState({ created: 0, failed: [] })
@@ -233,6 +258,19 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
     country: a.country || '', zip: a.zip_code || '', phone: a.phone || '', email: a.email || '',
   } : sender
 
+  const downloadTemplate = () => {
+    const headers = ['Nombre destinatario*', 'Teléfono*', 'Dirección*', 'Ciudad*', 'País', 'Empresa destinataria', 'Email destinatario', 'Referencia / notas', 'Ciudad origen', 'Dirección origen']
+    const example = [
+      ['Maria Fernandez', '809-555-1234', 'Calle Duarte 45', 'Santiago de los Caballeros', 'DO', 'Comercial Maria SRL', 'maria@correo.com', 'Pedido 1024', 'Santo Domingo', 'Av. Winston Churchill 100'],
+      ['Jose Perez', '829-555-9876', 'Av. Independencia 12', 'Concepción de la Vega', 'DO', '', '', 'Pedido 1025', 'Santo Domingo', 'Av. Winston Churchill 100'],
+    ]
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...example])
+    ws['!cols'] = headers.map(() => ({ wch: 24 }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Envios')
+    XLSX.writeFile(wb, 'plantilla-carga-masiva-tr3slog.xlsx')
+  }
+
   const senderPayload = () => senderMode === 'saved' && senderAddrId
     ? senderFromAddress(addresses.find((a) => String(a.id) === String(senderAddrId)))
     : sender
@@ -267,20 +305,25 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
     }
   }
 
+  const includedRows = () => (parsed?.shipments || [])
+    .map((s, i) => ({ s, i }))
+    .filter(({ i }) => !excluded[i])
+
   const runImport = async () => {
     if (!parsed || !token) return
-    const list = parsed.shipments
+    const list = includedRows()
     setStep('progress')
     const failed = []
     let created = 0
-    for (let i = 0; i < list.length; i++) {
-      setProgress({ i: i + 1, total: list.length })
+    for (let k = 0; k < list.length; k++) {
+      const { s, i } = list[k]
+      setProgress({ i: k + 1, total: list.length })
       try {
-        await api.createShipment(buildPayload(list[i]), token)
+        await api.createShipment(buildPayload(s), token)
         created++
       } catch (e) {
         const code = e?.body?.code || ''
-        failed.push({ row: i + 1, name: list[i].recipient_name || `#${i + 1}`, error: e.message || 'error' })
+        failed.push({ row: i + 1, name: s.recipient_name || `#${i + 1}`, error: e.message || 'error' })
         if (code.startsWith('contract_')) break // cupo agotado/suspendido: no seguir
       }
     }
@@ -316,6 +359,11 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
               style={{ fontSize: 13, color: '#10233F' }} />
             <div style={{ fontSize: 12, color: '#8B9DBA', marginTop: 6 }}>{t.fileHint}</div>
             {file && <div style={{ marginTop: 8, fontSize: 13, fontWeight: 600, color: '#001B45' }}>{file.name}</div>}
+            <button type="button" onClick={downloadTemplate}
+              style={{ marginTop: 12, padding: '9px 14px', borderRadius: 9, border: '1.5px solid #087CF0', background: '#fff', color: '#0768C9', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+              ⬇ {t.template}
+            </button>
+            <div style={{ fontSize: 11.5, color: '#8B9DBA', marginTop: 5 }}>{t.templateSub}</div>
           </div>
 
           <div style={card}>
@@ -393,28 +441,77 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
                 <strong>{t.missing}:</strong> {parsed.missing_columns.join(', ')}
               </div>
             )}
+            {(parsed.unrecognized_columns || []).length > 0 && (
+              <div style={{ marginTop: 12, padding: '10px 14px', borderRadius: 10, background: '#F1F5FB', border: '1px solid #DCE6F5', fontSize: 13, color: '#42557A' }}>
+                <strong>{t.unrecognized}:</strong>{' '}
+                {parsed.unrecognized_columns.map((c) => (
+                  <span key={c} style={{ display: 'inline-block', margin: '2px 4px 2px 0', padding: '2px 8px', borderRadius: 100, background: '#E4ECF7', fontSize: 12 }}>{c}</span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', borderBottom: '1px solid #EEF4FC', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#10233F', cursor: 'pointer' }}>
+                <input type="checkbox"
+                  checked={parsed.shipments.every((s, i) => (s.missing_fields || []).length === 0 || excluded[i])}
+                  onChange={(e) => {
+                    const next = {}
+                    if (!e.target.checked) { setExcluded({}); return }
+                    parsed.shipments.forEach((s, i) => { if ((s.missing_fields || []).length > 0) next[i] = true })
+                    setExcluded(next)
+                  }} />
+                {t.onlyComplete}
+              </label>
+              <span style={{ fontSize: 12, color: '#8B9DBA' }}>
+                {parsed.shipments.filter((s) => (s.missing_fields || []).length === 0).length} {t.statusOk.toLowerCase()} ·{' '}
+                {parsed.shipments.filter((s) => (s.missing_fields || []).length > 0).length} {t.statusMissing(1).toLowerCase()}
+              </span>
+            </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: '#F6FAFF', textAlign: 'left' }}>
+                    <th style={{ padding: '11px 10px', width: 34 }}></th>
+                    <th style={{ padding: '11px 16px', fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#8B9DBA', borderBottom: '1px solid #DCE6F5' }}>#</th>
                     {[t.colDest, t.colRecipient, t.colPhone, t.colCity, t.colNotes].map((h) => (
                       <th key={h} style={{ padding: '11px 16px', fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#8B9DBA', borderBottom: '1px solid #DCE6F5' }}>{h}</th>
                     ))}
+                    <th style={{ padding: '11px 16px', fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#8B9DBA', borderBottom: '1px solid #DCE6F5' }}>{t.statusOk}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {parsed.shipments.slice(0, 50).map((s, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid #EEF4FC' }}>
-                      <td style={{ padding: '10px 16px', color: '#10233F' }}>{s.destination || '—'}</td>
-                      <td style={{ padding: '10px 16px', fontWeight: 600, color: '#001B45' }}>{s.recipient_name || '—'}</td>
-                      <td style={{ padding: '10px 16px', color: '#10233F' }}>{s.recipient_phone || '—'}</td>
-                      <td style={{ padding: '10px 16px', color: '#10233F' }}>{s.recipient_city || '—'}</td>
-                      <td style={{ padding: '10px 16px', color: '#6C82A6', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.notes || '—'}</td>
-                    </tr>
-                  ))}
+                  {parsed.shipments.slice(0, 50).map((s, i) => {
+                    const missing = s.missing_fields || []
+                    const isOut = !!excluded[i]
+                    const miss = (f) => missing.includes(f)
+                    const cellStyle = (bad) => ({ padding: '10px 16px', color: bad ? '#B91C1C' : '#10233F', background: bad ? '#FDECEC' : 'transparent' })
+                    return (
+                      <tr key={i} style={{ borderBottom: '1px solid #EEF4FC', opacity: isOut ? .45 : 1 }}>
+                        <td style={{ padding: '10px 10px', textAlign: 'center' }}>
+                          <input type="checkbox" checked={!isOut}
+                            onChange={() => setExcluded((p) => { const n = { ...p }; if (n[i]) delete n[i]; else n[i] = true; return n })} />
+                        </td>
+                        <td style={{ padding: '10px 16px', color: '#8B9DBA' }}>{i + 1}</td>
+                        <td style={cellStyle(miss('destination'))}>{s.destination || <span style={{ color: '#B91C1C' }}>— {t.falta}</span>}</td>
+                        <td style={{ ...cellStyle(miss('recipient_name')), fontWeight: 600, color: miss('recipient_name') ? '#B91C1C' : '#001B45' }}>{s.recipient_name || `— ${t.falta}`}</td>
+                        <td style={cellStyle(miss('recipient_phone'))}>{s.recipient_phone || `— ${t.falta}`}</td>
+                        <td style={cellStyle(miss('recipient_city'))}>{s.recipient_city || `— ${t.falta}`}</td>
+                        <td style={{ padding: '10px 16px', color: '#6C82A6', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.notes || '—'}</td>
+                        <td style={{ padding: '10px 16px' }}>
+                          {missing.length === 0 ? (
+                            <span style={{ padding: '3px 10px', borderRadius: 100, fontSize: 11.5, fontWeight: 600, background: '#E7F6EC', color: '#0F5F36' }}>{t.statusOk}</span>
+                          ) : (
+                            <span title={missing.map((f) => t.fieldLabels[f] || f).join(', ')}
+                              style={{ padding: '3px 10px', borderRadius: 100, fontSize: 11.5, fontWeight: 600, background: '#FFF3D6', color: '#8A6300', cursor: 'help' }}>
+                              {t.statusMissing(missing.length)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -424,7 +521,7 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
           <div style={{ fontSize: 12, color: '#8B9DBA' }}>{t.prohibitedNote}</div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={reset} style={{ ...btn('#EEF4FC', '#10233F'), border: '1.5px solid #DCE6F5' }}>{t.newUpload}</button>
-            <button onClick={runImport} style={btn()}>{t.importBtn(parsed.shipments.length)}</button>
+            <button onClick={runImport} disabled={includedRows().length === 0} style={{ ...btn(), opacity: includedRows().length === 0 ? .6 : 1 }}>{t.importBtn(includedRows().length)}</button>
           </div>
         </div>
       )}

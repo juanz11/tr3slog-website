@@ -1495,21 +1495,43 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
     setError('')
     let payment_method_id = data.payment.method
     let payment_meta = {}
+    let payment_intent_id = null
     if (contractMode) {
       payment_method_id = 'contract'
     } else if (data.payment.method === 'card') {
       const cardElement = elements.getElement(CardElement)
-      if (!stripe || !cardElement) {
-        setError('La pasarela de pago aún no está lista.')
+      const amount = kmTotals().total
+      if (!stripe || !cardElement || !amount) {
+        setError(!amount ? 'No se pudo calcular el monto del envío.' : 'La pasarela de pago aún no está lista.')
         setSubmitting(false)
         return
       }
-      const { error: stripeError, paymentMethod } = await stripe.createPaymentMethod({
-        type: 'card',
-        card: cardElement,
-        billing_details: {
-          name: data.payment.cardholderName,
-          address: { postal_code: data.payment.billingZip },
+      // 1) El backend crea el PaymentIntent con el monto calculado en
+      //    servidor (tarifa del admin + distancia real), no el del cliente.
+      const quoteOrigin = [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', ')
+      const quoteDest = [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', ')
+      let intent
+      try {
+        intent = await api.createPaymentIntent({
+          amount,
+          origin: quoteOrigin,
+          destination: quoteDest,
+          service_type: data.service.service,
+          delivery_mode: data.service.delivery || 'standard',
+        }, token)
+      } catch (e) {
+        setError(e.message || 'No se pudo iniciar el pago con tarjeta.')
+        setSubmitting(false)
+        return
+      }
+      // 2) El cliente confirma el cargo con la tarjeta (3D Secure incluido).
+      const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(intent.client_secret, {
+        payment_method: {
+          card: cardElement,
+          billing_details: {
+            name: data.payment.cardholderName,
+            address: { postal_code: data.payment.billingZip },
+          },
         },
       })
       if (stripeError) {
@@ -1517,7 +1539,15 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         setSubmitting(false)
         return
       }
-      payment_method_id = paymentMethod.id
+      if (paymentIntent?.status !== 'succeeded') {
+        setError('El pago con tarjeta no se completó. Inténtalo de nuevo.')
+        setSubmitting(false)
+        return
+      }
+      payment_intent_id = intent.payment_intent_id
+      payment_method_id = typeof paymentIntent.payment_method === 'string'
+        ? paymentIntent.payment_method
+        : paymentIntent.payment_method?.id
     } else if (data.payment.method === 'transfer') {
       payment_meta = { payment_bank: data.payment.bank, payment_reference: data.payment.reference }
     }
@@ -1568,6 +1598,7 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         prohibited_accepted: !!data.payment.prohibited,
         prohibited_document_id: data.payment.prohibitedDocId,
         payment_method_id,
+        payment_intent_id: payment_intent_id || undefined,
         ...payment_meta,
         charge_to_account: data.payment.chargeToAccount || undefined,
       }
