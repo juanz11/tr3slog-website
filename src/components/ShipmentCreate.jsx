@@ -1506,10 +1506,19 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         setSubmitting(false)
         return
       }
-      // 1) El backend crea el PaymentIntent por el monto real del envío.
+      // 1) El backend crea el PaymentIntent con el monto calculado en
+      //    servidor (tarifa del admin + distancia real), no el del cliente.
+      const quoteOrigin = [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', ')
+      const quoteDest = [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', ')
       let intent
       try {
-        intent = await api.createPaymentIntent({ amount }, token)
+        intent = await api.createPaymentIntent({
+          amount,
+          origin: quoteOrigin,
+          destination: quoteDest,
+          service_type: data.service.service,
+          delivery_mode: data.service.delivery || 'standard',
+        }, token)
       } catch (e) {
         setError(e.message || 'No se pudo iniciar el pago con tarjeta.')
         setSubmitting(false)
