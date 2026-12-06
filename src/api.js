@@ -157,6 +157,22 @@ export const api = {
   }).then(handle),
 
   /* Empresa por contrato: ejecutivo/agente */
+  createBulkImport: (data, token) => fetch(`${API_URL}/bulk-imports`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  updateBulkImport: (id, data, token) => fetch(`${API_URL}/bulk-imports/${id}`, {
+    method: 'PATCH',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  getBulkImports: (token) => fetch(`${API_URL}/bulk-imports`, {
+    headers: headers(token),
+  }).then(handle),
+
   parseBulkImport: (data, token) => fetch(`${API_URL}/bulk-import/parse`, {
     method: 'POST',
     headers: headers(token),

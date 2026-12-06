@@ -5,6 +5,7 @@ import ShipmentRequests from './ShipmentRequests'
 import ShipmentCreate from './ShipmentCreate'
 import ShipmentsList from './ShipmentsList'
 import BulkImport from './BulkImport'
+import BulkImports from './BulkImports'
 import Payments from './Payments'
 import Addresses from './Addresses'
 import Support from './Support'
@@ -59,7 +60,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
   const isExecutiveClient = !isAdmin && !isAdministrative && !isFinance && userRoles.includes('executive_client')
   const isShipmentAgent = !isAdmin && !isAdministrative && !isFinance && userRoles.includes('shipment_agent')
   const nav = isAdminRole
-    ? { dashboard: app.navA.dashboard, incidents: app.navA.incidents, returns: app.navA.returns, contracts: app.navA.contracts, audit: app.navA.audit, pricing: app.navA.pricing, users: app.navA.users, roles: app.navA.roles, profile: app.navA.profile }
+    ? { dashboard: app.navA.dashboard, incidents: app.navA.incidents, returns: app.navA.returns, imports: app.navA.imports, contracts: app.navA.contracts, audit: app.navA.audit, pricing: app.navA.pricing, users: app.navA.users, roles: app.navA.roles, profile: app.navA.profile }
     : isOpsSupervisor
       ? { ...app.navOps, profile: app.navA.profile }
       : isOperations
@@ -230,6 +231,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
   const isManifest = activeKey === 'manifest'
   const isContracts = activeKey === 'contracts'
   const isBulk = activeKey === 'bulk'
+  const isImports = activeKey === 'imports'
   const isTracking = activeKey === 'tracking'
   const isHub = activeKey === 'hub'
   const isDespachos = activeKey === 'despachos'
@@ -449,6 +451,8 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
             <Manifest app={app} token={token} lang={lang} selectId={openManifestId} />
           ) : isBulk ? (
             <BulkImport app={app} lang={lang} token={token} user={user} onGoAddresses={() => setActiveKey('addresses')} />
+          ) : isImports ? (
+            <BulkImports token={token} lang={lang} canSeeAll={isAdmin} />
           ) : isContracts ? (
             <Contracts app={app} lang={lang} token={token} />
           ) : isTracking ? (

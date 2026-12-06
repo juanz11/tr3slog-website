@@ -188,6 +188,7 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
   const [parsed, setParsed] = React.useState(null) // {shipments, warnings, missing_columns, unrecognized_columns, ai_used}
   const [excluded, setExcluded] = React.useState({}) // idx -> true (fila omitida del preview)
   const [prohibitedDocId, setProhibitedDocId] = React.useState(null)
+  const [batchId, setBatchId] = React.useState(null)
   const [progress, setProgress] = React.useState({ i: 0, total: 0 })
   const [results, setResults] = React.useState({ created: 0, failed: [] })
 
@@ -302,6 +303,7 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
       packages: [{ type: 'package', pieces: '1', content: s.notes || 'Carga', fragile: false }],
       prohibited_accepted: true,
       prohibited_document_id: prohibitedDocId,
+      ...(batchId ? { bulk_import_id: batchId } : {}),
     }
   }
 
@@ -313,6 +315,11 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
     if (!parsed || !token) return
     const list = includedRows()
     setStep('progress')
+    let batch = null
+    try {
+      batch = await api.createBulkImport({ filename: file?.name || 'carga', total_rows: list.length }, token)
+      setBatchId(batch?.id || null)
+    } catch (e) { /* sin lote: importar igual */ }
     const failed = []
     let created = 0
     for (let k = 0; k < list.length; k++) {
@@ -328,6 +335,9 @@ export default function BulkImport({ lang, token, user, onGoAddresses }) {
       }
     }
     setResults({ created, failed })
+    if (batch?.id) {
+      api.updateBulkImport(batch.id, { failed_count: failed.length }, token).catch(() => {})
+    }
     setStep('done')
   }
 
