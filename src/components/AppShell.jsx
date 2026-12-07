@@ -452,7 +452,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
           ) : isBulk ? (
             <BulkImport app={app} lang={lang} token={token} user={user} onGoAddresses={() => setActiveKey('addresses')} />
           ) : isImports ? (
-            <BulkImports token={token} lang={lang} canSeeAll={isAdmin} />
+            <BulkImports token={token} lang={lang} canSeeAll={isAdmin} canManifest={isOperations || isOpsSupervisor || isAdminRole} onOpenManifest={(id) => { setOpenManifestId(id ?? null); setActiveKey('manifest') }} />
           ) : isContracts ? (
             <Contracts app={app} lang={lang} token={token} />
           ) : isTracking ? (

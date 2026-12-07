@@ -70,6 +70,24 @@ const T_ES = {
   hInc: 'Incidencias',
   hResults: n => `${n} resultado${n === 1 ? '' : 's'}`,
   hEmpty: 'No hay manifiestos con esos filtros.',
+  bulkTag: 'MASIVO',
+  modeBulk: 'Desde carga masiva (Excel)',
+  modeLocal: 'Envíos locales',
+  bulkLoading: 'Cargando cargas masivas…',
+  bulkPick: 'Elija la carga masiva del cliente corporativo…',
+  bulkNone: 'No hay cargas masivas todavía.',
+  bulkPending: (f, n) => `${f} de ${n} pendientes`,
+  bulkClient: 'Cliente',
+  bulkFile: 'Archivo',
+  bulkRows: 'Pedidos',
+  bulkClosed: 'Entregado/cerrado',
+  bulkCols: ['#', 'Guía', 'Ref. cliente', 'Destinatario', 'Teléfono', 'Dirección', 'Ciudad', 'Manifiesto'],
+  localRetry: 'Reintento (manifiesto cerrado sin entregar)',
+  localOpen: 'en manifiesto abierto',
+  localCols: ['Guía', 'Fecha', 'Cliente', 'Destinatario', 'Teléfono', 'Dirección', 'Ciudad', 'Destino', 'Servicio', 'Estado', 'Manifiesto'],
+  bulkSplit: 'Desmarque pedidos si quiere repartir la carga en varios manifiestos (uno por camión). Los que ya tienen manifiesto no se pueden volver a incluir.',
+  bulkCreate: (n) => `Crear manifiesto (${n})`,
+  localTag: 'Local',
   noActive: 'No hay manifiestos activos',
   noClosed: 'No hay manifiestos cerrados',
   lastN: n => `Últimos ${n}`,
@@ -165,6 +183,24 @@ const T_EN = {
   hInc: 'Incidents',
   hResults: n => `${n} result${n === 1 ? '' : 's'}`,
   hEmpty: 'No manifests match those filters.',
+  bulkTag: 'BULK',
+  modeBulk: 'From bulk import (Excel)',
+  modeLocal: 'Local shipments',
+  bulkLoading: 'Loading bulk imports…',
+  bulkPick: 'Pick the corporate client bulk import…',
+  bulkNone: 'No bulk imports yet.',
+  bulkPending: (f, n) => `${f} of ${n} pending`,
+  bulkClient: 'Client',
+  bulkFile: 'File',
+  bulkRows: 'Orders',
+  bulkClosed: 'Delivered/closed',
+  bulkCols: ['#', 'Tracking', 'Client ref.', 'Recipient', 'Phone', 'Address', 'City', 'Manifest'],
+  localRetry: 'Retry (manifest closed, not delivered)',
+  localOpen: 'in open manifest',
+  localCols: ['Tracking', 'Date', 'Client', 'Recipient', 'Phone', 'Address', 'City', 'Destination', 'Service', 'Status', 'Manifest'],
+  bulkSplit: 'Uncheck orders to split the import into several manifests (one per truck). Orders already in a manifest cannot be added again.',
+  bulkCreate: (n) => `Create manifest (${n})`,
+  localTag: 'Local',
   noActive: 'No active manifests',
   noClosed: 'No closed manifests',
   lastN: n => `Last ${n}`,
@@ -260,6 +296,24 @@ const T_ZH = {
   hInc: '异常',
   hResults: n => `${n} 条结果`,
   hEmpty: '没有符合筛选条件的舱单。',
+  bulkTag: '批量',
+  modeBulk: '来自批量导入 (Excel)',
+  modeLocal: '本地货件',
+  bulkLoading: '正在加载批量导入…',
+  bulkPick: '选择企业客户的批量导入…',
+  bulkNone: '暂无批量导入。',
+  bulkPending: (f, n) => `${n} 个中 ${f} 个待处理`,
+  bulkClient: '客户',
+  bulkFile: '文件',
+  bulkRows: '订单',
+  bulkClosed: '已送达/已关闭',
+  bulkCols: ['#', '运单号', '客户参考', '收件人', '电话', '地址', '城市', '舱单'],
+  localRetry: '重新派送（舱单已关闭未送达）',
+  localOpen: '在未关闭舱单中',
+  localCols: ['运单号', '日期', '客户', '收件人', '电话', '地址', '城市', '目的地', '服务', '状态', '舱单'],
+  bulkSplit: '取消勾选订单可将批次拆分为多个舱单（每辆车一个）。已在舱单中的订单不能再次加入。',
+  bulkCreate: (n) => `创建舱单 (${n})`,
+  localTag: '本地',
   noActive: '没有进行中的舱单',
   noClosed: '没有已关闭的舱单',
   lastN: n => `最近 ${n} 条`,
@@ -531,7 +585,131 @@ const btn = (label, primary, off, run) => (
 
 const inputStyle = { padding: '10px 12px', borderRadius: 9, border: '1.5px solid #DCE6F5', font: 'inherit', fontSize: 13, background: '#fff', color: '#10233F', minWidth: 0 }
 
-function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQuery, setShipQuery, onCreate, onCancel, t }) {
+const BULK_MANI_CLOSED = ['COMPLETADO', 'COMPLETADO_CON_INCIDENCIAS', 'TRANSFERIDO']
+const BULK_SHIP_DONE = ['delivered', 'entregado', 'entregada', 'cancelled', 'cancelado', 'returned', 'devuelto', 'cancel_requested']
+const bulkFree = (s) => (!s.manifest_id || BULK_MANI_CLOSED.includes(s.manifest_status)) && !BULK_SHIP_DONE.includes(String(s.status || '').toLowerCase())
+const localFree = (s) => {
+  const m = s.manifest_detail?.manifest
+  return (!m || BULK_MANI_CLOSED.includes(m.status)) && !BULK_SHIP_DONE.includes(String(s.status || '').toLowerCase())
+}
+const lth = { padding: '8px 10px', textAlign: 'left', fontSize: 10.5, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#fff', background: '#001B45', position: 'sticky', top: 0, whiteSpace: 'nowrap' }
+const ltd = { padding: '7px 10px', borderTop: '1px solid #E3EBF7', borderRight: '1px solid #EEF3F9', fontSize: 12.5, color: '#10233F', whiteSpace: 'nowrap' }
+
+function BulkPicker({ token, t, onCreated, onCancel }) {
+  const [imports, setImports] = React.useState(null)
+  const [batchId, setBatchId] = React.useState('')
+  const [picked, setPicked] = React.useState({})
+  const [busy, setBusy] = React.useState(false)
+  const [err, setErr] = React.useState('')
+
+  React.useEffect(() => {
+    if (!token) return
+    api.getBulkImports(token)
+      .then(d => setImports(Array.isArray(d) ? d : d.data || []))
+      .catch(() => setImports([]))
+  }, [token])
+
+  const clientOf = (b) => b.company?.name || b.user?.name || '—'
+  const batch = (imports || []).find(b => String(b.id) === String(batchId))
+  const ships = batch?.shipments || []
+  const free = ships.filter(bulkFree)
+  const nPicked = free.filter(s => picked[s.id]).length
+
+  const choose = (id) => {
+    setBatchId(id)
+    setErr('')
+    const b = (imports || []).find(x => String(x.id) === String(id))
+    const next = {}
+    ;(b?.shipments || []).forEach(s => { if (bulkFree(s)) next[s.id] = true })
+    setPicked(next)
+  }
+
+  const allOn = free.length > 0 && nPicked === free.length
+  const toggleAll = () => {
+    const next = {}
+    if (!allOn) free.forEach(s => { next[s.id] = true })
+    setPicked(next)
+  }
+
+  const submit = async () => {
+    if (!batch || !nPicked) return
+    setBusy(true)
+    setErr('')
+    try {
+      const ids = free.filter(s => picked[s.id]).map(s => s.id)
+      const m = await api.createBulkManifest(batch.id, { shipment_ids: ids }, token)
+      await onCreated(m)
+    } catch (e) {
+      setErr(e.message)
+    }
+    setBusy(false)
+  }
+
+  const th = { padding: '8px 10px', textAlign: 'left', fontSize: 10.5, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#fff', background: '#1D6F42', position: 'sticky', top: 0, whiteSpace: 'nowrap' }
+  const td = { padding: '7px 10px', borderTop: '1px solid #E3EBF7', borderRight: '1px solid #EEF3F9', fontSize: 12.5, color: '#10233F', whiteSpace: 'nowrap' }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <select style={inputStyle} value={batchId} onChange={e => choose(e.target.value)}>
+        <option value="">{imports === null ? t.bulkLoading : imports.length ? t.bulkPick : t.bulkNone}</option>
+        {(imports || []).map(b => {
+          const f = (b.shipments || []).filter(bulkFree).length
+          return <option key={b.id} value={b.id}>{`#${b.id} · ${clientOf(b)} · ${b.filename || '—'} · ${t.bulkPending(f, (b.shipments || []).length)}`}</option>
+        })}
+      </select>
+
+      {batch && (
+        <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12.5, color: '#10233F' }}>
+            <span><b>{t.bulkClient}:</b> {clientOf(batch)}</span>
+            <span><b>{t.bulkFile}:</b> {batch.filename || '—'}</span>
+            <span><b>{t.bulkRows}:</b> {ships.length}</span>
+            <span style={{ color: '#0F5F36', fontWeight: 700 }}>{t.bulkPending(free.length, ships.length)}</span>
+          </div>
+          <div style={{ border: '1.5px solid #CFE3D6', borderRadius: 9, maxHeight: 420, overflow: 'auto', background: '#fff' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ ...th, width: 30 }}><input type="checkbox" checked={allOn} onChange={toggleAll} disabled={!free.length} /></th>
+                  {t.bulkCols.map(c => <th key={c} style={th}>{c}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {ships.map((s, i) => {
+                  const ok = bulkFree(s)
+                  return (
+                    <tr key={s.id} style={{ background: ok ? (picked[s.id] ? 'rgba(29,111,66,.07)' : '#fff') : '#F4F6F9', color: ok ? undefined : '#8B9DBA' }}>
+                      <td style={td}><input type="checkbox" disabled={!ok} checked={ok && !!picked[s.id]} onChange={() => setPicked(p => ({ ...p, [s.id]: !p[s.id] }))} /></td>
+                      <td style={{ ...td, color: '#6C82A6' }}>{i + 1}</td>
+                      <td style={{ ...td, fontFamily: 'ui-monospace, Menlo, monospace', fontWeight: 700, fontSize: 12 }}>{s.tracking_number || `ENV-${s.id}`}</td>
+                      <td style={td}>{s.notes || '—'}</td>
+                      <td style={td}>{s.recipient_name || '—'}</td>
+                      <td style={td}>{s.recipient_phone || '—'}</td>
+                      <td style={td}>{s.recipient_address || '—'}</td>
+                      <td style={td}>{s.recipient_city || s.destination || '—'}</td>
+                      <td style={{ ...td, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 }}>{s.manifest_code || (ok ? '—' : t.bulkClosed)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 12, color: '#6C82A6' }}>{t.bulkSplit}</div>
+        </>
+      )}
+
+      {err && <div style={{ fontSize: 12.5, color: '#A93226', fontWeight: 600 }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 10 }}>
+        {btn(t.bulkCreate(nPicked), true, busy || !nPicked, submit)}
+        {btn(t.cancel, false, false, onCancel)}
+      </div>
+    </div>
+  )
+}
+
+function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQuery, setShipQuery, onCreate, onCancel, onBulkCreated, t }) {
+  const [mode, setMode] = React.useState('bulk')
+
   React.useEffect(() => {
     if (!create.open || !token) return
     let cancelled = false
@@ -547,12 +725,16 @@ function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQu
 
   const filtered = React.useMemo(() => {
     const q = shipQuery.trim().toLowerCase()
-    if (!q) return shipments
-    return shipments.filter(s => {
+    const rank = (s) => (!localFree(s) ? 2 : s.manifest_detail?.manifest ? 1 : 0)
+    const locals = shipments.filter(s => !s.bulk_import_id).sort((a, b) => rank(a) - rank(b))
+    if (!q) return locals
+    return locals.filter(s => {
       const t = String(s.tracking_number || '').toLowerCase()
       const d = String(s.destination || '').toLowerCase()
       const r = String(s.recipient_name || '').toLowerCase()
-      return t.includes(q) || d.includes(q) || r.includes(q)
+      const c = String(s.recipient_city || '').toLowerCase()
+      const n = String(s.client_name || s.sender_name || '').toLowerCase()
+      return t.includes(q) || d.includes(q) || r.includes(q) || c.includes(q) || n.includes(q)
     })
   }, [shipments, shipQuery])
 
@@ -580,26 +762,61 @@ function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQu
 
   return (
     <div style={{ padding: '14px 22px', borderBottom: '1px solid #E3EBF7', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 6 }}>
+        {[['bulk', t.modeBulk], ['local', t.modeLocal]].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setMode(k)}
+            style={{ padding: '8px 14px', borderRadius: 100, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${mode === k ? '#001B45' : '#DCE6F5'}`, background: mode === k ? '#001B45' : '#fff', color: mode === k ? '#fff' : '#001B45' }}>{l}</button>
+        ))}
+      </div>
+      {mode === 'bulk' ? <BulkPicker token={token} t={t} onCreated={onBulkCreated} onCancel={onCancel} /> : (<>
       <input style={inputStyle} placeholder={t.codeHint} value={create.code} onChange={e => setCreate(c => ({ ...c, code: e.target.value }))} />
 
       <div style={{ fontSize: 13, fontWeight: 700, color: '#001B45' }}>Envíos a incluir</div>
-      <input style={inputStyle} placeholder="Buscar por tracking, destino o destinatario…" value={shipQuery} onChange={e => setShipQuery(e.target.value)} />
+      <input style={inputStyle} placeholder="Buscar por guía, cliente, destinatario, ciudad o destino…" value={shipQuery} onChange={e => setShipQuery(e.target.value)} />
 
-      <div style={{ border: '1.5px solid #DCE6F5', borderRadius: 9, maxHeight: 240, overflow: 'auto', background: '#fff' }}>
-        {filtered.length === 0 && (
+      <div style={{ border: '1.5px solid #DCE6F5', borderRadius: 9, maxHeight: 420, overflow: 'auto', background: '#fff' }}>
+        {filtered.length === 0 ? (
           <div style={{ padding: 16, color: '#6C82A6', fontSize: 13 }}>No hay envíos disponibles. Cargue envíos primero o verifique permisos.</div>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ ...lth, width: 30 }} />
+                {t.localCols.map(c => <th key={c} style={lth}>{c}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(s => {
+                const checked = isSelected(s.id)
+                const ok = localFree(s)
+                return (
+                  <tr key={s.id} onClick={() => ok && toggle(s)}
+                    style={{ cursor: ok ? 'pointer' : 'default', background: ok ? (checked ? 'rgba(8,124,240,.07)' : '#fff') : '#F4F6F9', color: ok ? undefined : '#8B9DBA' }}>
+                    <td style={ltd}><input type="checkbox" disabled={!ok} checked={checked} onChange={() => toggle(s)} onClick={e => e.stopPropagation()} /></td>
+                    <td style={{ ...ltd, fontFamily: 'ui-monospace, Menlo, monospace', fontWeight: 700, fontSize: 12 }}>{s.tracking_number || `ENV-${s.id}`}</td>
+                    <td style={ltd}>{s.created_at ? new Date(s.created_at).toLocaleDateString() : '—'}</td>
+                    <td style={ltd}>{s.client_name || s.sender_name || '—'}</td>
+                    <td style={ltd}>{s.recipient_name || '—'}</td>
+                    <td style={ltd}>{s.recipient_phone || '—'}</td>
+                    <td style={{ ...ltd, whiteSpace: 'normal', minWidth: 180 }}>{s.recipient_address || '—'}</td>
+                    <td style={ltd}>{s.recipient_city || '—'}</td>
+                    <td style={ltd}>{s.destination || '—'}</td>
+                    <td style={ltd}>{s.service_type || '—'}</td>
+                    <td style={ltd}>{s.status || '—'}</td>
+                    <td style={ltd}>{(() => {
+                      const m = s.manifest_detail?.manifest
+                      if (!m) return '—'
+                      const code = <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 }}>{m.code}</span>
+                      return ok
+                        ? <span style={{ color: '#B35C00', fontWeight: 600 }}>{t.localRetry} · {code}</span>
+                        : <span>{code} · {t.localOpen}</span>
+                    })()}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         )}
-        {filtered.map(s => {
-          const checked = isSelected(s.id)
-          return (
-            <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid #E3EBF7', cursor: 'pointer', background: checked ? 'rgba(8,124,240,.06)' : '#fff' }}>
-              <input type="checkbox" checked={checked} onChange={() => toggle(s)} />
-              <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: '#001B45', minWidth: 150 }}>{s.tracking_number || `ENV-${s.id}`}</span>
-              <span style={{ flex: 1, fontSize: 12.5, color: '#10233F', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.destination || '—'}</span>
-              <span style={{ fontSize: 12, color: '#6C82A6' }}>{s.recipient_name || s.status || ''}</span>
-            </label>
-          )
-        })}
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', alignItems: 'center' }}>
@@ -619,6 +836,7 @@ function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQu
         {btn(t.create, true, create.busy, onCreate)}
         {btn(t.cancel, false, false, onCancel)}
       </div>
+      </>)}
     </div>
   )
 }
@@ -720,8 +938,10 @@ export default function Manifest({ token, selectId, lang }) {
     })
     .sort((a, b) => new Date(b.fechaCreacion || 0) - new Date(a.fechaCreacion || 0)), [list, hFilters])
 
+  const bulkLabel = (x) => x.cargaMasiva ? `${T.bulkTag} · ${x.cargaMasiva.cliente || ''} · ${x.cargaMasiva.archivo || ''}` : null
   const optionLabel = (x) => [
-    x.codigo,
+    x.tipo === 'masivo' ? `[${T.bulkTag}] ${x.codigo}` : x.codigo,
+    x.cargaMasiva?.cliente,
     x.chofer?.nombre || (x.estado === 'CREADO' ? T.noDriver : null),
     `${(x.detalles || []).length} ${T.pkgUnit}`,
   ].filter(Boolean).join(' · ')
@@ -878,6 +1098,7 @@ export default function Manifest({ token, selectId, lang }) {
       '<svg width="' + size + '" height="' + size + '" viewBox="0 0 29 29" shape-rendering="crispEdges"><rect width="29" height="29" fill="#fff"/><path fill="#001B45" d="' + qrPath(text) + '"/></svg>'
     const meta = [
       [T.manifestLabel, m.codigo],
+      ...(m.cargaMasiva ? [[T.bulkTag, `${m.cargaMasiva.cliente || ''} · ${m.cargaMasiva.archivo || ''}`]] : []),
       [T.statusLabel, ESTADOS[m.estado] || m.estado],
       [T.driverLabel, driverName(m.choferId)],
       [T.vehicleLabel, vehicleName(m.vehiculoId)],
@@ -954,6 +1175,7 @@ export default function Manifest({ token, selectId, lang }) {
           )}
           {scope === 'closed' && <span style={{ fontSize: 11.5, color: '#6C82A6' }}>{T.lastN(CLOSED_LIMIT)}</span>}
           {m && chip(ESTADOS[m.estado] || m.estado, TONE[MANIFEST_TONE[m.estado]] || TONE.neutral)}
+          {m && (m.tipo === 'masivo' ? chip(bulkLabel(m), TONE.warn || TONE.neutral) : chip(T.localTag, TONE.neutral))}
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {btn(T.newManifest, false, false, () => setCreate(c => ({ ...c, open: !c.open })))}
             {btn(T.assign, true, !isEditable, () => { setAssign(a => ({ ...a, open: !a.open })); loadDrivers() })}
@@ -991,7 +1213,7 @@ export default function Manifest({ token, selectId, lang }) {
                 return (
                   <div key={x.id} onClick={() => setSel(x.id)}
                     style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1.4fr .7fr 1.2fr 1fr .8fr .9fr', gap: 10, padding: '12px 16px', borderTop: '1px solid #F0F5FB', fontSize: 13, alignItems: 'center', cursor: 'pointer' }}>
-                    <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontWeight: 700, color: '#0768C9' }}>{x.codigo}</span>
+                    <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontWeight: 700, color: '#0768C9' }}>{x.codigo}{x.tipo === 'masivo' && <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 10.5, color: '#8A5A00' }}>{T.bulkTag} · {x.cargaMasiva?.cliente}</span>}</span>
                     <span style={{ color: '#6C82A6' }}>{dt ? dt.toLocaleDateString() : '—'}</span>
                     <span style={{ fontWeight: 600, color: '#10233F' }}>{x.chofer?.nombre || '—'}</span>
                     <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, color: '#10233F' }}>{x.chofer?.documento || '—'}</span>
@@ -1017,6 +1239,12 @@ export default function Manifest({ token, selectId, lang }) {
             shipQuery={shipQuery}
             setShipQuery={setShipQuery}
             onCreate={doCreate}
+            onBulkCreated={async (created) => {
+              notify(T.created(created.codigo))
+              setCreate({ open: false, code: '', stops: [], busy: false })
+              await load(false)
+              setSel(created.id)
+            }}
             onCancel={() => { setCreate({ open: false, code: '', stops: [], busy: false }); setShipQuery('') }}
             t={T}
           />
@@ -1134,6 +1362,7 @@ export default function Manifest({ token, selectId, lang }) {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px 20px' }}>
                     {[
                       [T.manifestLabel, m.codigo],
+                      ...(m.cargaMasiva ? [[T.bulkTag, `${m.cargaMasiva.cliente || ''} · ${m.cargaMasiva.archivo || ''}`]] : []),
                       [T.statusLabel, ESTADOS[m.estado] || m.estado],
                       [T.driverLabel, (m.chofer?.nombre || driverName(m.choferId)) + (m.chofer?.telefono ? ` · ${m.chofer.telefono}` : '')],
                       [T.vehicleLabel, (m.vehiculo?.nombre || vehicleName(m.vehiculoId)) + (m.vehiculo?.placa ? ` · ${m.vehiculo.placa}` : '')],

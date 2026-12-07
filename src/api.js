@@ -173,6 +173,12 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  createBulkManifest: (id, data, token) => fetch(`${API_URL}/bulk-imports/${id}/manifest`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
   parseBulkImport: (data, token) => fetch(`${API_URL}/bulk-import/parse`, {
     method: 'POST',
     headers: headers(token),
