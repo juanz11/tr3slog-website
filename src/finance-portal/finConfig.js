@@ -12,6 +12,7 @@ export const NAV_ICONS = {
   recon: 'M4 6h7v12H4zM13 6h7v12h-7|M8 12h8',
   finrep: 'M6 3h9l4 4v14H6zM15 3v4h4|M9 13h7M9 17h5',
   claims: 'M12 3l8 4v6c0 5-3.4 7.6-8 8-4.6-.4-8-3-8-8V7z|M9.5 12.5l2 2 3.5-4',
+  orders: 'M4 8h16v12H4zM8 8V5h8v3|M4 13h16',
   returns: 'M4 9h10a6 6 0 110 12H9|M8 5L4 9l4 4'
 };
 
@@ -22,12 +23,12 @@ export const PAGES = {
   recon: { roles: ['super', 'finance'], sensitive: true, blocks: [['stats', 'stats', { cols: 4 }], ['chips', 'filters'], ['table', 'diff'], ['panels', 'panels', { cols: 2 }], ['steps', 'closure'], ['note', 'note']] },
   finrep: { roles: ['super', 'finance'], sensitive: true, blocks: [['chips', 'filters'], ['cards', 'cards'], ['note', 'note']] },
   claims: { roles: ['super', 'support', 'compliance', 'ops', 'finance'], blocks: [['stats', 'stats', { cols: 5 }], ['chips', 'filters'], ['table', 'list'], ['note', 'note']] },
-  returns: { roles: ['super', 'finance', 'support', 'compliance', 'ops'], blocks: [['component', 'returns', { props: { canProcess: true, financeView: true } }]] }
+  returns: { roles: ['super', 'finance', 'support', 'compliance', 'ops'], blocks: [['component', 'returns', { props: { canProcess: true, financeView: true } }]] },
+  orders: { roles: ['super', 'finance'], sensitive: true, blocks: [['component', 'orders']] }
 };
 
 export const NAV_GROUPS = [
-  { key: 'finance', keys: ['fin', 'tx', 'refunds', 'recon', 'finrep'] },
-  { key: 'claims', keys: ['claims', 'returns'] }
+  { key: 'finance', keys: ['fin', 'orders', 'returns'] }
 ];
 
 const finConfig = {

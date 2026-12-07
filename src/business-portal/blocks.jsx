@@ -555,6 +555,7 @@ function NoteBlock({ text }) {
  */
 const APP_COMPONENTS = {
   returns: React.lazy(() => import('../components/Returns.jsx')),
+  orders: React.lazy(() => import('../components/FinanceOrders.jsx')),
 };
 
 export function renderBlock(def, ctx) {
