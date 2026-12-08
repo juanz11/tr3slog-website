@@ -73,7 +73,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
             ? { users: app.navA.users, profile: app.navA.profile }
           : isShipmentAgent
             ? { dashboard: app.navC.dashboard, shipments: app.navC.shipments, create: app.navC.create, bulk: app.navC.bulk, addresses: app.navC.addresses, support: app.navC.support, profile: app.navC.profile }
-            : app.navC
+            : Object.fromEntries(Object.entries(app.navC).filter(([k]) => !['contract', 'team', 'bulk'].includes(k)))
   const navGroups = isOpsSupervisor ? app.navOpsGroups : null
   const navKeys = Object.keys(nav)
   const [activeKey, setActiveKey] = React.useState(navKeys[0])
