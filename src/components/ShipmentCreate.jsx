@@ -1431,14 +1431,15 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
     if (service !== 'Terrestre') {
       return c.serviceUnavailable || 'Servicio no disponible. Pronto estará habilitado.'
     }
-    if (!pickupDate) return ''
-    const today = new Date()
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-    if (pickupDate < todayStr) return c.errPickupDate
-    if (pickupDate === todayStr && afterHours()) {
+    if (!pickupDate && !timeWindow) return ''
+    // Sin fecha = recogida hoy (igual que el servidor); "hoy" en hora RD.
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' })
+    const pickup = pickupDate || todayStr
+    if (pickup < todayStr) return c.errPickupDate
+    if (pickup === todayStr && afterHours()) {
       return c.errPickupAfterHours || c.errTimeWindow
     }
-    if (pickupDate === todayStr && timeWindow) {
+    if (pickup === todayStr && timeWindow) {
       const end = timeWindow.split(' - ')[1]
       const [endHour, endMin] = end.split(':').map(Number)
       const currentTime = new Date().toLocaleTimeString('en-US', { timeZone: 'America/Santo_Domingo', hour12: false })
