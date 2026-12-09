@@ -90,7 +90,8 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
     { label: 'Incidencia', loc: '—' },
   ]
   const STATUS_TO_TIMELINE = { 3: 0, 5: 2, 0: 3, 1: 4, 2: 5, 4: 6 }
-  const currentIdx = STATUS_TO_TIMELINE[idx] ?? 0
+  const RAW_TO_TIMELINE = { picked_up: 1, recogido: 1, in_hub: 2, en_hub: 2 }
+  const currentIdx = RAW_TO_TIMELINE[String(shipment.status || '').toLowerCase()] ?? STATUS_TO_TIMELINE[idx] ?? 0
 
   const fmt = (d) => {
     if (!d || isNaN(d.getTime())) return '—'
@@ -196,7 +197,7 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', marginBottom: 22 }}>
         <h1 style={{ fontFamily: 'Montserrat, "Noto Sans SC", sans-serif', fontWeight: 800, fontSize: 30, letterSpacing: '-.02em', margin: 0, color: '#001B45' }}>{tracking}</h1>
-        <span style={{ display: 'inline-flex', padding: '8px 15px', borderRadius: 100, fontSize: 12, fontWeight: 600, background: tone.bg, color: tone.fg }}>{statusLabel}</span>
+        <span style={{ display: 'inline-flex', padding: '8px 15px', borderRadius: 100, fontSize: 12, fontWeight: 600, background: tone.bg, color: tone.fg }}>{RAW_TO_TIMELINE[String(shipment.status || '').toLowerCase()] != null ? TIMELINE[currentIdx].label : statusLabel}</span>
         <span style={{
           display: 'inline-flex', padding: '8px 15px', borderRadius: 100, fontSize: 12, fontWeight: 600,
           background: shipment.client_type === 'empresa' ? 'rgba(123,63,242,.1)' : 'rgba(0,166,150,.1)',

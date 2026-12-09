@@ -100,7 +100,7 @@ export default function Track({ t }) {
     trackFacts.push({ l: t.trk.created || 'Creado', v: fmtDate(creationDate) })
   }
 
-  const SHIP_STEP = { pending: 0, assigned: 1, in_transit: 2, transit: 2, out_for_delivery: 3, delivered: 4, entregado: 4, incident: 4 }
+  const SHIP_STEP = { pending: 0, assigned: 0, picked_up: 1, in_hub: 3, in_transit: 2, transit: 2, out_for_delivery: 3, delivered: 4, entregado: 4, incident: 4 }
   const current = shipment ? (SHIP_STEP[shipment.status] ?? 0) : 3
   const timelineOffsets = [
     { d: 0, h: 8, m: 0 },
