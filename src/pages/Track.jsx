@@ -43,6 +43,21 @@ export default function Track({ t }) {
     }
   }, [router.isReady])
 
+  // Actualización en vivo: mientras el rastreo esté visible, re-consulta
+  // el estado del envío cada 20s para reflejar cambios de status.
+  const hasShipment = shipment !== null
+  React.useEffect(() => {
+    if (trackState !== 'ok' || !shownCode || !hasShipment) return
+    let alive = true
+    const id = setInterval(async () => {
+      try {
+        const sres = await api.trackShipment(shownCode)
+        if (alive) setShipment(sres?.shipment || sres)
+      } catch (e) { /* mantener último estado conocido */ }
+    }, 20000)
+    return () => { alive = false; clearInterval(id) }
+  }, [trackState, shownCode, hasShipment])
+
   const statusLabels = { pending: 'Pendiente', processing: 'En proceso', approved: 'Aprobada', rejected: 'Rechazada' }
   const shipStatusLabels = { pending: 'Solicitud recibida', assigned: 'Asignado', in_transit: 'En tránsito', transit: 'En tránsito', out_for_delivery: 'En ruta de entrega', delivered: 'Entregada', entregado: 'Entregada', incident: 'Incidencia' }
 

@@ -401,9 +401,15 @@ export default function ShipmentsList({ app, token, query: externalQuery, onQuer
   const [selected, setSelected] = React.useState(null)
 
   React.useEffect(() => {
-    if (!selectId || !token) return
-    api.getShipment(selectId, token).then(setSelected).catch(() => {})
-  }, [selectId])
+    if (!selectId || !token) { setSelected(null); return }
+    let alive = true
+    const fetchOne = () => api.getShipment(selectId, token)
+      .then((d) => { if (alive) setSelected(d) })
+      .catch(() => {})
+    fetchOne()
+    const id = setInterval(fetchOne, 15000)
+    return () => { alive = false; clearInterval(id) }
+  }, [selectId, token])
 
   const load = React.useCallback(async (isPoll) => {
     if (!token) {
