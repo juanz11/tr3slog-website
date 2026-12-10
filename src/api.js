@@ -664,6 +664,13 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  /* Confirmación de entrega: escanea la etiqueta y marca el envío delivered. */
+  deliverHubScan: (id, data, token) => fetch(`${API_URL}/hub/manifests/${id}/deliver-scan`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data), // { code }
+  }).then(handle),
+
   /* Ajuste de inventario (solo anexado). type: FALTANTE|SOBRANTE|AVERIADO|OTRO */
   createHubAdjustment: (id, data, token) => fetch(`${API_URL}/hub/manifests/${id}/adjustments`, {
     method: 'POST',

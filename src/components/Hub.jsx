@@ -59,6 +59,14 @@ const T = {
   done: 'Escaneo registrado',
   receivedOk: 'Recepción marcada.',
   dispatchOk: 'Manifiesto despachado del hub.',
+  deliverTitle: 'Confirmar entregas',
+  deliverSub: 'Escanea la etiqueta del paquete para marcar la entrega al cliente.',
+  deliverPh: 'Escanear etiqueta de entrega…',
+  deliverBtn: 'Confirmar entrega',
+  deliverOk: 'Entrega confirmada.',
+  deliverPending: 'Pendientes de entrega',
+  deliverEmpty: 'Todos los paquetes ya fueron entregados.',
+  tabDeliver: '4 · Entregas — confirmar entrega',
   doneMsg: 'flujo completado.',
   adjOk: 'Ajuste registrado.',
   resolvedOk: 'Ajuste resuelto.',
@@ -349,6 +357,7 @@ export default function Hub({ token, canManage = true, canResolve = true, userId
   const [scan, setScan] = React.useState({ code: '', phase: 'in', notes: '', location: '', condition: 'ok', diffs: [{ campo: '', real: '' }], step: 1, busy: false, manualCode: false })
   const [adj, setAdj] = React.useState({ open: false, codigo: '', type: 'FALTANTE', reason: '', expected: '', actual: '', busy: false })
   const [hview, setHview] = React.useState('entrada')
+  const [deliver, setDeliver] = React.useState({ code: '', busy: false, msg: '' })
   const [showExpected, setShowExpected] = React.useState(false)
   const toastRef = React.useRef(null)
 
@@ -472,6 +481,22 @@ export default function Hub({ token, canManage = true, canResolve = true, userId
   const doDispatch = async () => {
     try { await api.dispatchHubManifest(m.id, token); notify(T.dispatchOk); await loadDetail(m.id) }
     catch (e) { notify(e.message) }
+  }
+
+  const doDeliver = async (codeOverride) => {
+    const code = (codeOverride ?? deliver.code).trim()
+    if (!code || !m || deliver.busy) return
+    setDeliver(d => ({ ...d, busy: true, msg: '' }))
+    try {
+      const res = await api.deliverHubScan(m.id, { code }, token)
+      notify(res?.message || T.deliverOk)
+      setDeliver({ code: '', busy: false, msg: '' })
+      await loadDetail(m.id)
+      loadList()
+    } catch (e) {
+      notify(e.message)
+      setDeliver(d => ({ ...d, busy: false, msg: e.message }))
+    }
   }
 
   const doAdj = async () => {
@@ -600,7 +625,7 @@ export default function Hub({ token, canManage = true, canResolve = true, userId
 
               {/* Módulos del flujo */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {[['entrada', '1 · Recibir — escanear entradas'], ['conciliacion', '2 · Revisar — cuadrar y ajustes'], ['despacho', '3 · Despachar — escanear salidas']].map(([k, l]) => (
+                {[['entrada', '1 · Recibir — escanear entradas'], ['conciliacion', '2 · Revisar — cuadrar y ajustes'], ['despacho', '3 · Despachar — escanear salidas'], ...(rec?.despachadoAt ? [['entregas', T.tabDeliver]] : [])].map(([k, l]) => (
                   <button key={k} type="button" onClick={() => setHview(k)}
                     style={{ padding: '7px 16px', borderRadius: 100, border: `1.5px solid ${hview === k ? '#001B45' : '#DCE6F5'}`, background: hview === k ? '#001B45' : '#fff', color: hview === k ? '#fff' : '#10233F', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{l}</button>
                 ))}
@@ -881,6 +906,51 @@ export default function Hub({ token, canManage = true, canResolve = true, userId
                 )}
               </div>
 
+              )}
+
+              {/* Confirmación de entregas — paso final, tras el despacho */}
+              {hview === 'entregas' && (
+                <div style={{ background: '#fff', border: '1px solid #DCE6F5', borderRadius: 12, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div>
+                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontWeight: 700, fontSize: 12, letterSpacing: '.08em', textTransform: 'uppercase', color: '#001B45' }}>{T.deliverTitle}</div>
+                    <div style={{ fontSize: 12.5, color: '#6C82A6', marginTop: 4 }}>{T.deliverSub}</div>
+                  </div>
+                  {canManage && (
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input
+                        style={{ ...inputStyle, flex: '1 1 280px' }}
+                        placeholder={T.deliverPh}
+                        value={deliver.code}
+                        autoFocus
+                        onChange={e => setDeliver(d => ({ ...d, code: e.target.value, msg: '' }))}
+                        onKeyDown={e => { if (e.key === 'Enter') doDeliver() }}
+                      />
+                      {btn(T.deliverBtn, true, deliver.busy || !deliver.code.trim(), () => doDeliver())}
+                      {deliver.msg && <span style={{ fontSize: 12.5, fontWeight: 600, color: '#A93226' }}>{deliver.msg}</span>}
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: '#6C82A6', marginBottom: 8 }}>{T.deliverPending}</div>
+                    {(m.detalles || []).filter(d => d.estado !== 'ENTREGADO' && d.estado !== 'TRANSFERIDO').length === 0 ? (
+                      <div style={{ fontSize: 13, color: '#0F5F36', fontWeight: 600 }}>{T.deliverEmpty}</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {(m.detalles || []).filter(d => d.estado !== 'ENTREGADO' && d.estado !== 'TRANSFERIDO').map(d => (
+                          <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', border: '1px solid #DCE6F5', borderRadius: 10 }}>
+                            <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: '#10233F' }}>{d.codigoSeguimiento}</span>
+                            {chip(d.estado, TONE.neutral)}
+                            {canManage && (
+                              <button type="button" onClick={() => doDeliver(d.codigoSeguimiento)}
+                                style={{ marginLeft: 'auto', padding: '5px 12px', borderRadius: 8, border: 'none', background: '#0F5F36', color: '#fff', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
+                                {T.deliverBtn}
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
 
               {/* Ajustes */}
