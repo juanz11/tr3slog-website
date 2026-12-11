@@ -356,7 +356,7 @@ function PackageList({ c, packages, onPackageChange, onAddPackage, onRemovePacka
   )
 }
 
-function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharges, onSelectAddress, submitted, error, submitting, result, onChange, onPackageChange, onAddPackage, onRemovePackage, isAfterHours, afterHoursMsg, onBack, onNext, onFinish, routeEst, srvQuote, calcRoutePrice, kmTotals, onCancelAll, prohibitedDoc, prohibitedDocError, contractInfo }) {
+function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharges, onSelectAddress, submitted, error, submitting, result, onChange, onPackageChange, onAddPackage, onRemovePackage, isAfterHours, afterHoursMsg, onBack, onNext, onFinish, srvQuote, srvQuoteErr, onRetryQuote, onCancelAll, prohibitedDoc, prohibitedDocError, contractInfo }) {
   const placesContainers = React.useRef({})
   const [prohibitedModal, setProhibitedModal] = React.useState(null)
 
@@ -381,11 +381,13 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
     widget.addEventListener('gmp-select', async ({ placePrediction }) => {
       try {
         const place = placePrediction.toPlace()
-        await place.fetchFields({ fields: ['formattedAddress', 'addressComponents'] })
+        await place.fetchFields({ fields: ['formattedAddress', 'addressComponents', 'location'] })
         const part = (t) => place.addressComponents?.find((cc) => cc.types.includes(t))
         const text = (t) => part(t)?.longText || ''
         const country = part('country')?.shortText?.toUpperCase() || ''
         if (place.formattedAddress) onChange('address', place.formattedAddress)
+        const loc = place.location
+        if (loc) { onChange('lat', loc.lat()); onChange('lng', loc.lng()) }
         if (country) onChange('country', country)
         const city = text('locality') || text('postal_town') || text('administrative_area_level_2')
         if (city) onChange('city', city)
@@ -472,55 +474,6 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
               )
             })}
           </div>
-          {GOOGLE_MAPS_KEY && placesReady && (() => {
-            const { base, kmRate, kmPrice, kmSur } = kmTotals()
-            return (
-              <div style={{ border: '1.5px solid #DCE6F5', borderRadius: 13, padding: '14px 16px', background: '#F4F9FF' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#001B45' }}>Distancia y precio estimado</span>
-                  <button type="button" onClick={calcRoutePrice}
-                    disabled={routeEst.busy || !data.sender.address || !data.recipient.address}
-                    style={{ marginLeft: 'auto', padding: '8px 14px', border: 'none', borderRadius: 9, background: '#087CF0', color: '#fff', font: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', opacity: (routeEst.busy || !data.sender.address || !data.recipient.address) ? .5 : 1 }}>
-                    {routeEst.busy ? 'Calculando…' : routeEst.km ? 'Recalcular' : 'Calcular'}
-                  </button>
-                </div>
-                {(!data.sender.address || !data.recipient.address) && (
-                  <div style={{ fontSize: 12, color: '#8B9DBA', marginTop: 6 }}>Completa las direcciones de remitente y destinatario para calcular</div>
-                )}
-                {routeEst.err && <div style={{ fontSize: 12, color: '#A93226', marginTop: 6 }}>{routeEst.err}</div>}
-                {routeEst.km != null && (
-                  <div style={{ marginTop: 8, fontSize: 13, color: '#10233F', lineHeight: 1.7 }}>
-                    <div>Distancia por carretera: <strong>{routeEst.text}</strong> ({routeEst.km.toFixed(1)} km)</div>
-                    {kmPrice > 0 ? (
-                      <div style={{ fontWeight: 700, color: '#0F5F36' }}>
-                        ≈ ${(kmPrice + kmSur).toFixed(2)}
-                        <span style={{ fontWeight: 400, fontSize: 12, color: '#8B9DBA' }}>
-                          {' '}(${base.toFixed(2)} + {routeEst.km.toFixed(1)} km × ${kmRate.toFixed(2)}{kmSur > 0 ? ` + recargo $${kmSur.toFixed(2)}` : ''})
-                        </span>
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: 12, color: '#8B9DBA' }}>Sin tarifa $/km configurada — consulta en Cálculo y tarifas</div>
-                    )}
-                  </div>
-                )}
-                {srvQuote && (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed #DCE6F5', fontSize: 13, color: '#10233F', lineHeight: 1.7 }}>
-                    <div style={{ fontWeight: 700, color: '#0F5F36' }}>
-                      Precio del servidor: ${Number(srvQuote.amount).toFixed(2)}
-                      <span style={{ fontWeight: 400, fontSize: 12, color: '#8B9DBA' }}>
-                        {' '}— es el monto final que se cobrará
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#8B9DBA' }}>
-                      {srvQuote.km != null && <>Distancia {Number(srvQuote.km).toFixed(1)} km · </>}
-                      {srvQuote.weight_lb > 0 && <>Peso facturable {Number(srvQuote.weight_lb).toFixed(1)} lb${srvQuote.weight_price > 0 ? ` × $${Number(srvQuote.per_lb).toFixed(2)}` : ''} · </>}
-                      Base ${Number(srvQuote.base).toFixed(2)}{srvQuote.km_rate > 0 ? ` + km × $${Number(srvQuote.km_rate).toFixed(2)}` : ''}{srvQuote.surcharge > 0 ? ` + recargo $${Number(srvQuote.surcharge).toFixed(2)}` : ''}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })()}
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
@@ -833,6 +786,39 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
         </div>
       )}
 
+      {section === 'payment' && (
+        <div style={{ marginTop: 20, padding: '16px 18px', borderRadius: 12, border: '1.5px solid #087CF0', background: '#F4F9FF', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: '#0768C9' }}>{c.payment.totalDue}</div>
+            {srvQuote ? (
+              <>
+                <div style={{ fontSize: 26, fontWeight: 800, color: '#001B45', marginTop: 2 }}>${Number(srvQuote.amount).toFixed(2)}</div>
+                <div style={{ fontSize: 12, color: '#6C82A6', marginTop: 4, lineHeight: 1.6 }}>
+                  {srvQuote.km != null && <>Distancia {Number(srvQuote.km).toFixed(1)} km · </>}
+                  {srvQuote.weight_lb > 0 && <>Peso facturable {Number(srvQuote.weight_lb).toFixed(1)} lb × ${Number(srvQuote.per_lb).toFixed(2)} · </>}
+                  Base ${Number(srvQuote.base).toFixed(2)}{srvQuote.km_rate > 0 ? ` + km × $${Number(srvQuote.km_rate).toFixed(2)}` : ''}{srvQuote.surcharge > 0 ? ` + recargo $${Number(srvQuote.surcharge).toFixed(2)}` : ''}
+                </div>
+              </>
+            ) : srvQuoteErr ? (
+              <div style={{ fontSize: 13, color: '#A93226', marginTop: 4, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span>{c.payment.totalErr}</span>
+                {onRetryQuote && (
+                  <button type="button" onClick={onRetryQuote}
+                    style={{ padding: '5px 12px', borderRadius: 8, border: '1.5px solid #A93226', background: '#fff', color: '#A93226', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                    Reintentar
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div style={{ fontSize: 14, color: '#6C82A6', marginTop: 4 }}>{c.payment.totalCalc}</div>
+            )}
+          </div>
+          {contractInfo?.active && (
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: '#0F5F36', background: '#fff', border: '1px solid #137A45', borderRadius: 9, padding: '8px 12px' }}>{c.payment.totalContract}</div>
+          )}
+        </div>
+      )}
+
       {section === 'payment' && contractInfo?.active && (
         <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 12, border: '1.5px solid #137A45', background: 'rgba(19,122,69,.06)' }}>
           <div style={{ fontSize: 13.5, lineHeight: 1.6, color: '#0F5F36' }}>{contractInfo.message}</div>
@@ -1097,9 +1083,10 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
   const [checkingDup, setCheckingDup] = React.useState(false)
   const [savedAddresses, setSavedAddresses] = React.useState([])
   const [surcharges, setSurcharges] = React.useState({})
-  const [pricingCfg, setPricingCfg] = React.useState({})
-  const [routeEst, setRouteEst] = React.useState({ busy: false, km: null, text: '', err: '' })
+  const [, setPricingCfg] = React.useState({})
   const [srvQuote, setSrvQuote] = React.useState(null)
+  const [srvQuoteErr, setSrvQuoteErr] = React.useState(false)
+  const [quoteRetry, setQuoteRetry] = React.useState(0)
   const [prohibitedDoc, setProhibitedDoc] = React.useState(null)
   const [prohibitedDocError, setProhibitedDocError] = React.useState('')
   const [companyInfo, setCompanyInfo] = React.useState(null)
@@ -1232,22 +1219,6 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         : ct.noneAgent,
   } : null
 
-  const calcRoutePrice = async () => {
-    const origin = [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', ')
-    const destination = [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', ')
-    if (!origin || !destination || !window.google?.maps || routeEst.busy) return
-    setRouteEst(x => ({ ...x, busy: true, err: '' }))
-    try {
-      const svc = new window.google.maps.DistanceMatrixService()
-      const res = await svc.getDistanceMatrix({ origins: [origin], destinations: [destination], travelMode: 'DRIVING', unitSystem: window.google.maps.UnitSystem.METRIC })
-      const el = res?.rows?.[0]?.elements?.[0]
-      if (el?.status !== 'OK') throw new Error(el?.status === 'ZERO_RESULTS' ? 'Sin ruta entre esos puntos' : (el?.status || 'Sin ruta'))
-      setRouteEst({ busy: false, km: el.distance.value / 1000, text: el.distance.text, err: '' })
-    } catch (e) {
-      setRouteEst({ busy: false, km: null, text: '', err: e.message || 'No se pudo calcular la distancia' })
-    }
-  }
-
   const quotePayload = () => {
     const origin = [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', ')
     const destination = [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', ')
@@ -1255,6 +1226,10 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
     return {
       origin,
       destination,
+      origin_lat: data.sender.lat ?? null,
+      origin_lng: data.sender.lng ?? null,
+      dest_lat: data.recipient.lat ?? null,
+      dest_lng: data.recipient.lng ?? null,
       service_type: data.service.service,
       delivery_mode: data.service.delivery || 'standard',
       packages: (data.package || []).map((pkg) => ({
@@ -1270,28 +1245,17 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
   const pkgSig = JSON.stringify((data.package || []).map((p) => [p.weight, p.weightUnit, p.length, p.width, p.height]))
   React.useEffect(() => {
     const payload = quotePayload()
-    if (!payload || !token) { setSrvQuote(null); return }
+    if (!payload || !token) { setSrvQuote(null); setSrvQuoteErr(false); return }
     let alive = true
     const h = setTimeout(async () => {
       try {
         const res = await api.getShippingQuote(payload, token)
-        if (alive) setSrvQuote(res?.quote || null)
-      } catch { if (alive) setSrvQuote(null) }
+        if (alive) { setSrvQuote(res?.quote || null); setSrvQuoteErr(!res?.quote) }
+      } catch { if (alive) { setSrvQuote(null); setSrvQuoteErr(true) } }
     }, 700)
     return () => { alive = false; clearTimeout(h) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.sender.address, data.sender.city, data.sender.country, data.recipient.address, data.recipient.city, data.recipient.country, data.service.service, data.service.delivery, pkgSig, token])
-
-  const kmTotals = () => {
-    const svc = data.service.service || 'Terrestre'
-    const rate = pricingCfg.service_rates?.[svc] || {}
-    const kmRate = parseFloat(rate.per_km) || parseFloat(pricingCfg.per_km) || 0
-    const base = parseFloat(rate.base) || 0
-    const s = surcharges?.[data.service.delivery || 'standard'] || {}
-    const kmPrice = routeEst.km ? base + routeEst.km * kmRate : 0
-    const kmSur = kmPrice > 0 ? (s.type === 'fixed' ? parseFloat(s.value) || 0 : kmPrice * (parseFloat(s.value) || 0) / 100) : 0
-    return { base, kmRate, kmPrice, kmSur, total: kmPrice > 0 ? kmPrice + kmSur : 0 }
-  }
+  }, [data.sender.address, data.sender.city, data.sender.country, data.sender.lat, data.sender.lng, data.recipient.address, data.recipient.city, data.recipient.country, data.recipient.lat, data.recipient.lng, data.service.service, data.service.delivery, pkgSig, token, quoteRetry, step])
 
   const getPhoneExample = (section) => {
     const country = section ? (data[section].phoneCountry || data[section].country) : ''
@@ -1551,9 +1515,9 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
       payment_method_id = 'contract'
     } else if (data.payment.method === 'card') {
       const cardElement = elements.getElement(CardElement)
-      const amount = kmTotals().total
-      if (!stripe || !cardElement || !amount) {
-        setError(!amount ? 'No se pudo calcular el monto del envío.' : 'La pasarela de pago aún no está lista.')
+      const amount = Number(srvQuote?.amount) || undefined
+      if (!stripe || !cardElement) {
+        setError('La pasarela de pago aún no está lista.')
         setSubmitting(false)
         return
       }
@@ -1628,8 +1592,8 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         delivery_mode: data.service.delivery || 'standard',
         pickup_date: data.service.pickupDate || undefined,
         pickup_window: data.service.timeWindow || undefined,
-        amount: kmTotals().total || undefined,
-        distance_km: routeEst.km || undefined,
+        amount: Number(srvQuote?.amount) || undefined,
+        distance_km: srvQuote?.km ?? undefined,
         packages: data.package.map((pkg) => {
           const keys = pkgDims(pkg.type)
           return {
@@ -1821,10 +1785,9 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
             onBack={onBack}
             onNext={onNext}
             onFinish={onFinish}
-            routeEst={routeEst}
             srvQuote={srvQuote}
-            calcRoutePrice={calcRoutePrice}
-            kmTotals={kmTotals}
+            srvQuoteErr={srvQuoteErr}
+            onRetryQuote={() => setQuoteRetry((r) => r + 1)}
             onCancelAll={onNew}
             prohibitedDoc={prohibitedDoc}
             prohibitedDocError={prohibitedDocError}

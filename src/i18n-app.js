@@ -289,6 +289,10 @@ export const appI18n = {
         submit: 'Crear envío',
         success: 'Envío creado. Se asignó la guía TR3-260729-PRSJ-08830.',
         warning: 'El envío no se crea en el sistema: falta el servicio de envíos.',
+        totalDue: 'Monto a pagar',
+        totalCalc: 'Calculando el precio del envío…',
+        totalErr: 'No se pudo calcular el precio — se confirmará al crear el envío.',
+        totalContract: 'Se descontará de la cuota de tu contrato — no se realiza cobro.',
       },
     },
     payments: {
@@ -1027,6 +1031,10 @@ export const appI18n = {
         submit: 'Create shipment',
         success: 'Shipment created. Tracking number assigned: TR3-260729-PRSJ-08830.',
         warning: 'The shipment is not created in the system: shipment service is missing.',
+        totalDue: 'Amount due',
+        totalCalc: 'Calculating shipment price…',
+        totalErr: 'Could not calculate the price — it will be confirmed when the shipment is created.',
+        totalContract: 'It will be deducted from your contract quota — no charge is made.',
       },
     },
     payments: {
@@ -1736,6 +1744,10 @@ export const appI18n = {
         submit: '创建运单',
         success: '运单已创建。分配跟踪号：TR3-260729-PRSJ-08830。',
         warning: '运单未在系统中创建：缺少货运服务。',
+        totalDue: '应付金额',
+        totalCalc: '正在计算运费…',
+        totalErr: '无法计算运费 — 将在创建运单时确认。',
+        totalContract: '将从您的合同额度中扣除 — 不会产生扣款。',
       },
     },
     payments: {
