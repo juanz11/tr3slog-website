@@ -1275,17 +1275,20 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
       dest_lng: data.recipient.lng ?? null,
       service_type: data.service.service,
       delivery_mode: data.service.delivery || 'standard',
-      packages: (data.package || []).map((pkg) => ({
-        weight: pkg.weight || null,
-        weight_unit: pkg.weightUnit || 'kg',
-        length_cm: pkg.length || null,
-        width_cm: pkg.width || null,
-        height_cm: pkg.height || null,
-      })),
+      packages: (data.package || []).map((pkg) => {
+        const keys = pkgDims(pkg.type)
+        return {
+          weight: pkg.weight || null,
+          weight_unit: pkg.weightUnit || 'kg',
+          length_cm: pkg.length || null,
+          width_cm: pkg.width || null,
+          height_cm: keys.includes('height') ? (pkg.height || null) : null,
+        }
+      }),
     }
   }
 
-  const pkgSig = JSON.stringify((data.package || []).map((p) => [p.weight, p.weightUnit, p.length, p.width, p.height]))
+  const pkgSig = JSON.stringify((data.package || []).map((p) => [p.type, p.weight, p.weightUnit, p.length, p.width, p.height]))
   React.useEffect(() => {
     const payload = quotePayload()
     if (!payload || !token) { setSrvQuote(null); setSrvQuoteErr(false); return }

@@ -115,35 +115,43 @@ export default function Track({ t }) {
     trackFacts.push({ l: t.trk.created || 'Creado', v: fmtDate(creationDate) })
   }
 
-  const SHIP_STEP = { pending: 0, assigned: 1, picked_up: 2, in_transit: 3, transit: 3, in_hub: 4, out_for_delivery: 4, delivered: 5, entregado: 5, incident: 5 }
-  const HUB_STEP = 4
+  const rawStatus = String(shipment?.status || '').toLowerCase()
+  const isIncident = ['incident', 'incidencia', 'failed_attempt'].includes(rawStatus)
+  const SHIP_STEP = { pending: 0, assigned: 1, picked_up: 2, recogido: 2, in_hub: 3, en_hub: 3, in_transit: 4, transit: 4, out_for_delivery: 5, delivered: 6, entregado: 6, entregada: 6 }
+  const HUB_STEP = 3
   const isDirectRoute = shipment?.route_type === 'directo'
-  const current = shipment ? (SHIP_STEP[shipment.status] ?? 0) : 4
+  const current = shipment ? (isIncident ? 6 : (SHIP_STEP[rawStatus] ?? 0)) : 5
   const timelineOffsets = [
     { d: 0, h: 8, m: 0 },
     { d: 0, h: 8, m: 30 },
     { d: 0, h: 9, m: 15 },
     { d: 1, h: 6, m: 0 },
-    { d: 2, h: 14, m: 0 },
+    { d: 1, h: 14, m: 0 },
+    { d: 2, h: 9, m: 0 },
     null,
   ]
-  const timeline = (shipment
+  const baseSteps = (shipment
     ? t.trk.timeline.map((s, i) => ({
         ...s,
+        label: isIncident && i === 6 ? (shipStatusLabels.incident || 'Incidencia') : s.label,
         place: '',
-        time: i === 0 ? fmtDate(creationDate) : (i === current && shipment.status === 'delivered' && shipment.delivered_at ? fmtDate(new Date(shipment.delivered_at)) : (i <= current && shipment.updated_at ? fmtDate(new Date(shipment.updated_at)) : '')),
+        time: i === 0 ? fmtDate(creationDate) : (i === current && ['delivered', 'entregado', 'entregada'].includes(rawStatus) && shipment.delivered_at ? fmtDate(new Date(shipment.delivered_at)) : (i <= current && shipment.updated_at ? fmtDate(new Date(shipment.updated_at)) : '')),
       }))
     : creationDate ? t.trk.timeline.map((s, i) => {
     const o = timelineOffsets[i]
     if (!o) return s
     return { ...s, time: fmtDate(dateAfter(creationDate, o.d, o.h, o.m)) }
-  }) : t.trk.timeline).map((s, i) => ({
-    ...s,
-    dot: i < current ? '#087CF0' : (i === current ? '#D99A00' : '#fff'),
-    ring: i <= current ? 'rgba(8,124,240,.18)' : '#DCE6F5',
-    line: i < current ? '#087CF0' : '#DCE6F5',
-    fg: i <= current ? '#001B45' : '#8B9DBA',
-  })).filter((s, i) => !(isDirectRoute && i === HUB_STEP))
+  }) : t.trk.timeline)
+  const timeline = baseSteps.map((s, i) => {
+    const isErrStep = isIncident && i === 6
+    return {
+      ...s,
+      dot: isErrStep ? '#C0392B' : (i < current ? '#087CF0' : (i === current ? '#D99A00' : '#fff')),
+      ring: isErrStep ? 'rgba(192,57,43,.2)' : (i <= current ? 'rgba(8,124,240,.18)' : '#DCE6F5'),
+      line: i < current ? '#087CF0' : '#DCE6F5',
+      fg: isErrStep ? '#C0392B' : (i <= current ? '#001B45' : '#8B9DBA'),
+    }
+  }).filter((s, i) => !(isDirectRoute && i === HUB_STEP))
 
   return (
     <div>
