@@ -508,6 +508,16 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  getClientPayments: (token) => fetch(`${API_URL}/finance/client-payments`, {
+    headers: headers(token),
+  }).then(handle),
+
+  reviewShipmentPayment: (id, data, token) => fetch(`${API_URL}/finance/shipments/${id}/payment`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
   /* ---- Manifiestos — mesa de operaciones (Gestión de Manifiestos) ---- */
 
   getManifests: (token, status) => fetch(`${API_URL}/manifests${status ? `?status=${status}` : ''}`, {
