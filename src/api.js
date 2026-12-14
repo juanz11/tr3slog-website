@@ -297,6 +297,44 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  getStations: (token) => fetch(`${API_URL}/stations`, {
+    headers: headers(token),
+  }).then(handle),
+
+  createStation: (data, token) => fetch(`${API_URL}/stations`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  updateStation: (id, data, token) => fetch(`${API_URL}/stations/${id}`, {
+    method: 'PUT',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  deleteStation: (id, token) => fetch(`${API_URL}/stations/${id}`, {
+    method: 'DELETE',
+    headers: headers(token),
+  }).then(handle),
+
+  createCompartment: (stationId, data, token) => fetch(`${API_URL}/stations/${stationId}/compartments`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  updateCompartment: (id, data, token) => fetch(`${API_URL}/compartments/${id}`, {
+    method: 'PUT',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  deleteCompartment: (id, token) => fetch(`${API_URL}/compartments/${id}`, {
+    method: 'DELETE',
+    headers: headers(token),
+  }).then(handle),
+
   getUsers: (token) => fetch(`${API_URL}/users`, {
     headers: headers(token),
   }).then(handle),

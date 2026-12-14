@@ -8,7 +8,7 @@ const inputSm = {
 
 export default function Fleet({ app, token }) {
   const d = app.fleet || {}
-  const i18nTypes = React.useMemo(() => (app.vehicles && app.vehicles.types) || {}, [app])
+  const i18nTypes = React.useMemo(() => app.drivers?.vehicles?.types || {}, [app])
   const [typeKeys, setTypeKeys] = React.useState(() => Object.keys(i18nTypes))
   const types = React.useMemo(
     () => Object.fromEntries(typeKeys.map((k) => [k, i18nTypes[k] || k])),
@@ -18,6 +18,7 @@ export default function Fleet({ app, token }) {
   const [loading, setLoading] = React.useState(true)
   const [busy, setBusy] = React.useState(null)
   const [error, setError] = React.useState('')
+  const [editing, setEditing] = React.useState(null)
   const [form, setForm] = React.useState({ type: '', label: '', plate: '', cargo_capacity: '' })
 
   const load = React.useCallback(() => {
@@ -49,6 +50,40 @@ export default function Fleet({ app, token }) {
       await api.createCompanyVehicle({ ...form, active: true }, token)
       setForm({ type: '', label: '', plate: '', cargo_capacity: '' })
       load()
+    } catch (e) {
+      const taken = e?.errors?.plate || /unique|taken/i.test(e.message || '')
+      setError(taken ? (d.errPlateTaken || 'Esa placa ya está registrada.') : (e.message || 'Error'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const startEdit = (v) => {
+    setEditing(v)
+    setError('')
+    setForm({
+      type: v.type || '',
+      label: v.label || '',
+      plate: v.plate || '',
+      cargo_capacity: v.cargo_capacity || '',
+    })
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    setError('')
+    setForm({ type: '', label: '', plate: '', cargo_capacity: '' })
+  }
+
+  const saveEdit = async () => {
+    if (!editing) return
+    if (!form.label.trim() || !form.plate.trim()) { setError(d.errFields || 'Complete los campos.'); return }
+    setBusy(editing.id)
+    setError('')
+    try {
+      const updated = await api.updateCompanyVehicle(editing.id, { ...form }, token)
+      setRows((list) => list.map((x) => (x.id === editing.id ? { ...x, ...updated } : x)))
+      cancelEdit()
     } catch (e) {
       const taken = e?.errors?.plate || /unique|taken/i.test(e.message || '')
       setError(taken ? (d.errPlateTaken || 'Esa placa ya está registrada.') : (e.message || 'Error'))
@@ -93,7 +128,7 @@ export default function Fleet({ app, token }) {
       </div>
 
       <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #E3EAF4', padding: 18, marginBottom: 16 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#10233F', marginBottom: 12 }}>{d.addTitle}</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#10233F', marginBottom: 12 }}>{editing ? d.editTitle : d.addTitle}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
           <div>
             <div style={{ fontSize: 11.5, color: '#6C82A6', fontWeight: 600, marginBottom: 5 }}>{d.type}</div>
@@ -117,14 +152,24 @@ export default function Fleet({ app, token }) {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
           <button
-            onClick={add}
-            disabled={busy === 'add'}
+            onClick={editing ? saveEdit : add}
+            disabled={busy === 'add' || busy === editing?.id}
             style={{
               padding: '9px 18px', borderRadius: 9, border: 'none',
               background: '#0A4E96', color: '#fff', fontSize: 13, fontWeight: 700,
-              cursor: busy === 'add' ? 'wait' : 'pointer', opacity: busy === 'add' ? .6 : 1,
+              cursor: (busy === 'add' || busy === editing?.id) ? 'wait' : 'pointer',
+              opacity: (busy === 'add' || busy === editing?.id) ? .6 : 1,
             }}
-          >{busy === 'add' ? d.adding : d.add}</button>
+          >{editing ? (busy === editing.id ? d.saving : d.save) : (busy === 'add' ? d.adding : d.add)}</button>
+          {editing && (
+            <button
+              onClick={cancelEdit}
+              style={{
+                padding: '9px 18px', borderRadius: 9, border: '1.5px solid #D8E2EF',
+                background: '#fff', color: '#4A5D7E', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+              }}
+            >{d.cancel}</button>
+          )}
           {error && <span style={{ fontSize: 12.5, color: '#A93226', fontWeight: 600 }}>{error}</span>}
         </div>
       </div>
@@ -157,6 +202,14 @@ export default function Fleet({ app, token }) {
                   </td>
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                      <button
+                        onClick={() => startEdit(v)}
+                        disabled={busy === v.id}
+                        style={{
+                          padding: '6px 12px', borderRadius: 8, border: '1px solid #D8E2EF',
+                          background: '#fff', color: '#0768C9', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                        }}
+                      >{d.edit || 'Editar'}</button>
                       <button
                         onClick={() => toggle(v)}
                         disabled={busy === v.id}

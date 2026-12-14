@@ -20,6 +20,7 @@ import Roles from './Roles'
 import Manifest from './Manifest'
 import Returns from './Returns'
 import Fleet from './Fleet'
+import Stations from './Stations'
 import LiveTracking from './LiveTracking'
 import Hub, { HubScans } from './Hub'
 import { AdminDashboardScreen } from './AdminConsole'
@@ -253,6 +254,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
   const isIncidents = activeKey === 'incidents'
   const isReturns = activeKey === 'returns'
   const isFleet = activeKey === 'fleet'
+  const isStations = activeKey === 'stations'
   const isAudit = activeKey === 'audit'
   const isPricing = activeKey === 'pricing'
   const isUsers = activeKey === 'users'
@@ -488,6 +490,8 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
             <Returns token={token} lang={lang} canReview={isAdmin} canEdit={isAdminRole} canProcess={isAdminRole || isFinance} financeView={isFinance} />
           ) : isFleet ? (
             <Fleet app={app} token={token} />
+          ) : isStations ? (
+            <Stations app={app} token={token} />
           ) : isAudit ? (
             <Audits app={app} lang={lang} token={token} />
           ) : isPricing ? (
