@@ -418,6 +418,12 @@ export const api = {
     body: JSON.stringify(data),
   }).then(handle),
 
+  createPayPalOrder: (data, token) => fetch(`${API_URL}/payments/paypal/order`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
   getShippingQuote: (data, token) => fetch(`${API_URL}/pricing-config/quote`, {
     method: 'POST',
     headers: headers(token),

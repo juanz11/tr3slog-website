@@ -12,6 +12,49 @@ const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   || 'pk_test_51U9oCHLy571aG6WWmqNdtAiM9E7ZVDjTeB2Qs62VvLjOhv0Y253OGaFztaJseVBUhhkiZ3Q3CxaY8Fy9S2VHOg8L00mmeKsQQK'
 
+const PAYPAL_CLIENT_ID = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID
+
+let paypalSdk = null
+function loadPayPal() {
+  if (typeof window === 'undefined' || !PAYPAL_CLIENT_ID) return Promise.reject(new Error('PayPal no está configurado.'))
+  if (window.paypal) return Promise.resolve(window.paypal)
+  if (!paypalSdk) {
+    paypalSdk = new Promise((resolve, reject) => {
+      const s = document.createElement('script')
+      s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PAYPAL_CLIENT_ID)}&currency=USD&intent=capture&components=buttons`
+      s.async = true
+      s.onload = () => resolve(window.paypal)
+      s.onerror = () => { paypalSdk = null; reject(new Error('No se pudo cargar PayPal. Revisa tu conexión.')) }
+      document.body.appendChild(s)
+    })
+  }
+  return paypalSdk
+}
+
+function PayPalButton({ createOrder, onApprove, onError }) {
+  const ref = React.useRef(null)
+  const handlers = React.useRef({})
+  handlers.current = { createOrder, onApprove, onError }
+  const [failed, setFailed] = React.useState('')
+  React.useEffect(() => {
+    let alive = true
+    let buttons
+    loadPayPal().then((paypal) => {
+      if (!alive || !ref.current) return
+      buttons = paypal.Buttons({
+        style: { layout: 'horizontal', tagline: false, height: 44 },
+        createOrder: () => handlers.current.createOrder(),
+        onApprove: (d) => handlers.current.onApprove(d.orderID),
+        onError: (e) => handlers.current.onError(e),
+      })
+      buttons.render(ref.current)
+    }).catch((e) => { if (alive) setFailed(e.message) })
+    return () => { alive = false; try { buttons && buttons.close() } catch (e) {} }
+  }, [])
+  if (failed) return <div style={{ color: '#B91C1C', fontSize: 13 }}>{failed}</div>
+  return <div ref={ref} style={{ minWidth: 260 }} />
+}
+
 const ADDRESS_KEYS = ['name', 'address', 'country', 'phone', 'email']
 const ADDRESS_REQUIRED = ['name', 'address', 'city', 'country', 'zip', 'phone', 'email']
 const ADDRESS_SPAN2 = ['address', 'country', 'phone', 'email']
@@ -356,7 +399,7 @@ function PackageList({ c, packages, onPackageChange, onAddPackage, onRemovePacka
   )
 }
 
-function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharges, onSelectAddress, submitted, error, submitting, result, onChange, onPackageChange, onAddPackage, onRemovePackage, isAfterHours, afterHoursMsg, onBack, onNext, onFinish, srvQuote, srvQuoteErr, onRetryQuote, onCancelAll, prohibitedDoc, prohibitedDocError, contractInfo }) {
+function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharges, onSelectAddress, submitted, error, submitting, result, onChange, onPackageChange, onAddPackage, onRemovePackage, isAfterHours, afterHoursMsg, onBack, onNext, onFinish, paypalCheckout, srvQuote, srvQuoteErr, onRetryQuote, onCancelAll, prohibitedDoc, prohibitedDocError, contractInfo }) {
   const placesContainers = React.useRef({})
   const [prohibitedModal, setProhibitedModal] = React.useState(null)
 
@@ -638,13 +681,7 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#012169', marginBottom: 6 }}>
                     {c.payment.paypalTitle}
                   </div>
-                  <div style={{ fontSize: 13, color: '#1E3A6E', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-                    {c.payment.paypalEmail}
-                  </div>
-                  <div style={{ fontSize: 13, color: '#1E3A6E', fontFamily: 'monospace', marginTop: 2 }}>
-                    {c.payment.paypalPass}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#5B7BA6', marginTop: 8 }}>
+                  <div style={{ fontSize: 13, color: '#1E3A6E' }}>
                     {c.payment.paypalNote}
                   </div>
                 </div>
@@ -945,6 +982,11 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
             }}
           ><span style={{ fontSize: 15 }}>←</span> {c.back}</button>
         )}
+        {isLastStep && paypalCheckout ? (
+          <div style={{ marginLeft: 'auto', opacity: canContinue && !submitting ? 1 : .5, pointerEvents: canContinue && !submitting ? 'auto' : 'none' }}>
+            {submitting ? <span style={{ fontSize: 14, color: '#6C82A6' }}>Procesando…</span> : paypalCheckout}
+          </div>
+        ) : (
         <button
           onClick={() => {
             if (isLastStep) {
@@ -963,6 +1005,7 @@ function ShipmentForm({ c, step, section, config, data, savedAddresses, surcharg
             display: 'flex', alignItems: 'center', gap: 8,
           }}
         >{isLastStep ? (submitting ? 'Procesando…' : c.payment.submit) : c.continue}{!isLastStep && <span style={{ fontSize: 15 }}>→</span>}</button>
+        )}
       </div>
     </div>
   )
@@ -1308,7 +1351,9 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         extraRequired.push('bank', 'reference')
       }
       const methodOptions = c.payment.methodOptions
-        ? Object.keys(c.payment.methodOptions).map((k) => ({ value: k, label: c.payment.methodOptions[k] }))
+        ? Object.keys(c.payment.methodOptions)
+          .filter((k) => k !== 'paypal' || PAYPAL_CLIENT_ID)
+          .map((k) => ({ value: k, label: c.payment.methodOptions[k] }))
         : [{ value: 'card', label: 'Tarjeta' }, { value: 'transfer', label: 'Transferencia' }]
       return {
         keys: [...baseKeys, ...extraKeys],
@@ -1495,7 +1540,40 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
     return validateService()
   }
 
-  const onFinish = React.useCallback(async () => {
+  // Ruta y paquetes para que el servidor calcule el monto a cobrar.
+  const paymentQuoteBody = () => {
+    const qp = quotePayload()
+    return {
+      amount: Number(srvQuote?.amount) || undefined,
+      origin: [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', '),
+      destination: [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', '),
+      service_type: data.service.service,
+      delivery_mode: data.service.delivery || 'standard',
+      packages: qp?.packages,
+      origin_lat: qp?.origin_lat ?? undefined,
+      origin_lng: qp?.origin_lng ?? undefined,
+      dest_lat: qp?.dest_lat ?? undefined,
+      dest_lng: qp?.dest_lng ?? undefined,
+    }
+  }
+
+  const onPayPalCreateOrder = async () => {
+    setError('')
+    const err = !token ? 'Inicie sesión para crear un envío.' : validateAll()
+    if (err) {
+      setError(err)
+      throw new Error(err)
+    }
+    try {
+      const res = await api.createPayPalOrder(paymentQuoteBody(), token)
+      return res.order_id
+    } catch (e) {
+      setError(e.message || 'No se pudo iniciar el pago con PayPal.')
+      throw e
+    }
+  }
+
+  const onFinish = React.useCallback(async (paypalOrderId) => {
     if (submitting) return
     if (!token) {
       setError('Inicie sesión para crear un envío.')
@@ -1515,7 +1593,6 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
       payment_method_id = 'contract'
     } else if (data.payment.method === 'card') {
       const cardElement = elements.getElement(CardElement)
-      const amount = Number(srvQuote?.amount) || undefined
       if (!stripe || !cardElement) {
         setError('La pasarela de pago aún no está lista.')
         setSubmitting(false)
@@ -1523,23 +1600,9 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
       }
       // 1) El backend crea el PaymentIntent con el monto calculado en
       //    servidor (tarifa del admin + distancia real), no el del cliente.
-      const quoteOrigin = [data.sender.address, data.sender.city, data.sender.country].filter(Boolean).join(', ')
-      const quoteDest = [data.recipient.address, data.recipient.city, data.recipient.country].filter(Boolean).join(', ')
       let intent
       try {
-        const qp = quotePayload()
-        intent = await api.createPaymentIntent({
-          amount,
-          origin: quoteOrigin,
-          destination: quoteDest,
-          service_type: data.service.service,
-          delivery_mode: data.service.delivery || 'standard',
-          packages: qp?.packages,
-          origin_lat: qp?.origin_lat ?? undefined,
-          origin_lng: qp?.origin_lng ?? undefined,
-          dest_lat: qp?.dest_lat ?? undefined,
-          dest_lng: qp?.dest_lng ?? undefined,
-        }, token)
+        intent = await api.createPaymentIntent(paymentQuoteBody(), token)
       } catch (e) {
         setError(e.message || 'No se pudo iniciar el pago con tarjeta.')
         setSubmitting(false)
@@ -1569,6 +1632,13 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
       payment_method_id = typeof paymentIntent.payment_method === 'string'
         ? paymentIntent.payment_method
         : paymentIntent.payment_method?.id
+    } else if (data.payment.method === 'paypal') {
+      if (typeof paypalOrderId !== 'string' || !paypalOrderId) {
+        setError(c.payment.paypalUseButton || 'Paga con el botón de PayPal para crear el envío.')
+        setSubmitting(false)
+        return
+      }
+      payment_meta = { paypal_order_id: paypalOrderId }
     } else if (data.payment.method === 'transfer') {
       payment_meta = { payment_bank: data.payment.bank, payment_reference: data.payment.reference }
     }
@@ -1793,6 +1863,13 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
             onBack={onBack}
             onNext={onNext}
             onFinish={onFinish}
+            paypalCheckout={!contractMode && data.payment.method === 'paypal' && PAYPAL_CLIENT_ID ? (
+              <PayPalButton
+                createOrder={onPayPalCreateOrder}
+                onApprove={(orderId) => onFinish(orderId)}
+                onError={() => setError((prev) => prev || 'No se pudo completar el pago con PayPal.')}
+              />
+            ) : null}
             srvQuote={srvQuote}
             srvQuoteErr={srvQuoteErr}
             onRetryQuote={() => setQuoteRetry((r) => r + 1)}
