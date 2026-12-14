@@ -207,7 +207,7 @@ export default function Track({ t }) {
                     padding: '9px 16px', borderRadius: 100,
                     background: 'rgba(8,124,240,.1)', color: '#0768C9',
                     fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase',
-                  }}>{statusLabels[quote?.status] || quote?.status || t.trk.statusVal}</span>
+                  }}>{shipment ? (shipStatusLabels[shipment.status] || shipment.status) : (statusLabels[quote?.status] || quote?.status || t.trk.statusVal)}</span>
                 </div>
                 <div className="grid-c2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1px', background: '#DCE6F5' }}>
                   {trackFacts.map((f, i) => (
