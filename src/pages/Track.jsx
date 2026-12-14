@@ -59,7 +59,7 @@ export default function Track({ t }) {
   }, [trackState, shownCode, hasShipment])
 
   const statusLabels = { pending: 'Pendiente', processing: 'En proceso', approved: 'Aprobada', rejected: 'Rechazada' }
-  const shipStatusLabels = { pending: 'Solicitud recibida', assigned: 'Recogida programada', picked_up: 'Mercancía recibida', in_hub: 'En procesamiento', in_transit: 'En tránsito', transit: 'En tránsito', out_for_delivery: 'En ruta de entrega', delivered: 'Entregada', entregado: 'Entregada', incident: 'Incidencia' }
+  const shipStatusLabels = { pending: 'Solicitud recibida', assigned: 'Conductor asignado', picked_up: 'Mercancía recibida', in_hub: 'En procesamiento', in_transit: 'En tránsito', transit: 'En tránsito', out_for_delivery: 'En ruta de entrega', delivered: 'Entregada', entregado: 'Entregada', incident: 'Incidencia' }
 
   const dateLocale = () => {
     if (t.label === 'EN') return 'en-US'
