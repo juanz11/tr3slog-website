@@ -1535,6 +1535,10 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
           service_type: data.service.service,
           delivery_mode: data.service.delivery || 'standard',
           packages: qp?.packages,
+          origin_lat: qp?.origin_lat ?? undefined,
+          origin_lng: qp?.origin_lng ?? undefined,
+          dest_lat: qp?.dest_lat ?? undefined,
+          dest_lng: qp?.dest_lng ?? undefined,
         }, token)
       } catch (e) {
         setError(e.message || 'No se pudo iniciar el pago con tarjeta.')
@@ -1594,6 +1598,10 @@ function ShipmentCreateInner({ app, lang, token, onTrack, user }) {
         pickup_window: data.service.timeWindow || undefined,
         amount: Number(srvQuote?.amount) || undefined,
         distance_km: srvQuote?.km ?? undefined,
+        origin_lat: data.sender.lat ?? undefined,
+        origin_lng: data.sender.lng ?? undefined,
+        dest_lat: data.recipient.lat ?? undefined,
+        dest_lng: data.recipient.lng ?? undefined,
         packages: data.package.map((pkg) => {
           const keys = pkgDims(pkg.type)
           return {
