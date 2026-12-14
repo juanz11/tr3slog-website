@@ -82,15 +82,16 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
 
   const TIMELINE = [
     { label: 'Solicitud recibida', loc: 'Portal del cliente' },
+    { label: 'Recogida programada', loc: 'Operaciones asignó conductor' },
     { label: 'Mercancía recibida', loc: shipment.origin || '—' },
-    { label: 'En procesamiento', loc: 'Centro de consolidación' },
+    { label: 'En procesamiento', loc: 'Centro de consolidación', hidden: shipment.manifest_detail?.manifest?.route_type === 'directo' },
     { label: 'En tránsito', loc: `En ruta a ${shipment.destination || '—'}` },
     { label: 'En ruta de entrega', loc: shipment.destination || '—' },
     { label: 'Entregada', loc: '—' },
     { label: 'Incidencia', loc: '—' },
   ]
-  const STATUS_TO_TIMELINE = { 3: 0, 5: 2, 0: 3, 1: 4, 2: 5, 4: 6 }
-  const RAW_TO_TIMELINE = { picked_up: 1, recogido: 1, in_hub: 2, en_hub: 2 }
+  const STATUS_TO_TIMELINE = { 3: 0, 5: 3, 0: 4, 1: 5, 2: 6, 4: 7 }
+  const RAW_TO_TIMELINE = { assigned: 1, picked_up: 2, recogido: 2, in_hub: 3, en_hub: 3 }
   const currentIdx = RAW_TO_TIMELINE[String(shipment.status || '').toLowerCase()] ?? STATUS_TO_TIMELINE[idx] ?? 0
 
   const fmt = (d) => {
@@ -123,11 +124,12 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
   const stepDate = (i) => {
     if (i > currentIdx) return null
     if (i === 0) return created
-    if (i === 1) return histAt(['picked_up', 'recogido']) || hubIn || updated        // Mercancía recibida → recogida / recepción en hub
-    if (i === 2) return histAt(['in_hub', 'en_hub']) || hubIn || histAt(['picked_up', 'recogido']) || updated // En procesamiento → en hub
-    if (i === 3) return histAt(['in_transit', 'transit']) || routeStart || updated   // En tránsito → status in_transit / ruta iniciada
-    if (i === 4) return histAt(['out_for_delivery']) || hubOut || updated            // En ruta de entrega → despachado del hub
-    if (i === 5) return histAt(['delivered', 'entregado', 'entregada']) || deliveredAt || updated // Entregada → hora real de entrega
+    if (i === 1) return histAt(['assigned']) || histAt(['picked_up', 'recogido']) || updated // Recogida programada → conductor asignado
+    if (i === 2) return histAt(['picked_up', 'recogido']) || hubIn || updated        // Mercancía recibida → recogida / recepción en hub
+    if (i === 3) return histAt(['in_hub', 'en_hub']) || hubIn || histAt(['picked_up', 'recogido']) || updated // En procesamiento → en hub
+    if (i === 4) return histAt(['in_transit', 'transit']) || routeStart || updated   // En tránsito → status in_transit / ruta iniciada
+    if (i === 5) return histAt(['out_for_delivery']) || hubOut || updated            // En ruta de entrega → despachado del hub
+    if (i === 6) return histAt(['delivered', 'entregado', 'entregada']) || deliveredAt || updated // Entregada → hora real de entrega
     return histAt(['incident', 'incidencia', 'failed_attempt']) || updated
   }
 
@@ -226,6 +228,7 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
           <div style={cardBase}>
             <div style={sectionTitle}>Línea de tiempo completa</div>
             {TIMELINE.map((step, i) => {
+              if (step.hidden) return null
               const completed = i < currentIdx
               const current = i === currentIdx
               const dotBg = current ? '#D99A00' : (completed ? '#087CF0' : '#fff')

@@ -71,6 +71,10 @@ const T_ES = {
   hResults: n => `${n} resultado${n === 1 ? '' : 's'}`,
   hEmpty: 'No hay manifiestos con esos filtros.',
   bulkTag: 'MASIVO',
+  routeLabel: 'Ruta',
+  routeHub: 'Vía hub',
+  routeDirect: 'Entrega directa',
+  routeHint: 'Vía hub: el conductor recoge y lleva la mercancía al hub; luego sale a entrega. Directa: recoge y entrega sin pasar por el hub.',
   modeBulk: 'Desde carga masiva (Excel)',
   modeLocal: 'Envíos locales',
   bulkLoading: 'Cargando cargas masivas…',
@@ -184,6 +188,10 @@ const T_EN = {
   hResults: n => `${n} result${n === 1 ? '' : 's'}`,
   hEmpty: 'No manifests match those filters.',
   bulkTag: 'BULK',
+  routeLabel: 'Route',
+  routeHub: 'Via hub',
+  routeDirect: 'Direct delivery',
+  routeHint: 'Via hub: the driver picks up and takes the goods to the hub, then out for delivery. Direct: pick up and deliver without the hub.',
   modeBulk: 'From bulk import (Excel)',
   modeLocal: 'Local shipments',
   bulkLoading: 'Loading bulk imports…',
@@ -297,6 +305,10 @@ const T_ZH = {
   hResults: n => `${n} 条结果`,
   hEmpty: '没有符合筛选条件的舱单。',
   bulkTag: '批量',
+  routeLabel: '路线',
+  routeHub: '经枢纽',
+  routeDirect: '直接配送',
+  routeHint: '经枢纽：司机取件后送到枢纽，再出库配送。直接：取件后直接配送，不经过枢纽。',
   modeBulk: '来自批量导入 (Excel)',
   modeLocal: '本地货件',
   bulkLoading: '正在加载批量导入…',
@@ -595,7 +607,7 @@ const localFree = (s) => {
 const lth = { padding: '8px 10px', textAlign: 'left', fontSize: 10.5, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#fff', background: '#001B45', position: 'sticky', top: 0, whiteSpace: 'nowrap' }
 const ltd = { padding: '7px 10px', borderTop: '1px solid #E3EBF7', borderRight: '1px solid #EEF3F9', fontSize: 12.5, color: '#10233F', whiteSpace: 'nowrap' }
 
-function BulkPicker({ token, t, onCreated, onCancel }) {
+function BulkPicker({ token, t, ruta, onCreated, onCancel }) {
   const [imports, setImports] = React.useState(null)
   const [batchId, setBatchId] = React.useState('')
   const [picked, setPicked] = React.useState({})
@@ -637,7 +649,7 @@ function BulkPicker({ token, t, onCreated, onCancel }) {
     setErr('')
     try {
       const ids = free.filter(s => picked[s.id]).map(s => s.id)
-      const m = await api.createBulkManifest(batch.id, { shipment_ids: ids }, token)
+      const m = await api.createBulkManifest(batch.id, { shipment_ids: ids, ruta }, token)
       await onCreated(m)
     } catch (e) {
       setErr(e.message)
@@ -762,13 +774,24 @@ function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQu
 
   return (
     <div style={{ padding: '14px 22px', borderBottom: '1px solid #E3EBF7', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 12.5, fontWeight: 700, color: '#001B45' }}>{t.routeLabel}:</span>
+        {[['hub', t.routeHub], ['directo', t.routeDirect]].map(([k, l]) => {
+          const on = (create.ruta || 'hub') === k
+          return (
+            <button key={k} type="button" onClick={() => setCreate(c => ({ ...c, ruta: k }))}
+              style={{ padding: '6px 12px', borderRadius: 100, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${on ? '#087CF0' : '#DCE6F5'}`, background: on ? '#087CF0' : '#fff', color: on ? '#fff' : '#0768C9' }}>{l}</button>
+          )
+        })}
+        <span style={{ fontSize: 11.5, color: '#6C82A6', flex: '1 1 260px' }}>{t.routeHint}</span>
+      </div>
       <div style={{ display: 'flex', gap: 6 }}>
         {[['bulk', t.modeBulk], ['local', t.modeLocal]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setMode(k)}
             style={{ padding: '8px 14px', borderRadius: 100, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${mode === k ? '#001B45' : '#DCE6F5'}`, background: mode === k ? '#001B45' : '#fff', color: mode === k ? '#fff' : '#001B45' }}>{l}</button>
         ))}
       </div>
-      {mode === 'bulk' ? <BulkPicker token={token} t={t} onCreated={onBulkCreated} onCancel={onCancel} /> : (<>
+      {mode === 'bulk' ? <BulkPicker token={token} t={t} ruta={create.ruta || 'hub'} onCreated={onBulkCreated} onCancel={onCancel} /> : (<>
       <input style={inputStyle} placeholder={t.codeHint} value={create.code} onChange={e => setCreate(c => ({ ...c, code: e.target.value }))} />
 
       <div style={{ fontSize: 13, fontWeight: 700, color: '#001B45' }}>Envíos a incluir</div>
@@ -859,7 +882,7 @@ export default function Manifest({ token, selectId, lang }) {
   const [toast, setToast] = React.useState('')
   const [drivers, setDrivers] = React.useState(null)
   const [assign, setAssign] = React.useState({ open: false, driverId: '', vehicleId: '', busy: false })
-  const [create, setCreate] = React.useState({ open: false, code: '', stops: [], busy: false })
+  const [create, setCreate] = React.useState({ open: false, code: '', stops: [], busy: false, ruta: 'hub' })
   const [shipments, setShipments] = React.useState([])
   const [shipQuery, setShipQuery] = React.useState('')
   const toastRef = React.useRef(null)
@@ -1069,9 +1092,9 @@ export default function Manifest({ token, selectId, lang }) {
     if (!create.stops.length) { notify(T.stopsRequired); return }
     setCreate(c => ({ ...c, busy: true }))
     try {
-      const created = await api.createManifest({ codigo: create.code.trim() || undefined, stops: create.stops }, token)
+      const created = await api.createManifest({ codigo: create.code.trim() || undefined, stops: create.stops, ruta: create.ruta || 'hub' }, token)
       notify(T.created(created.codigo))
-      setCreate({ open: false, code: '', stops: [], busy: false })
+      setCreate({ open: false, code: '', stops: [], busy: false, ruta: 'hub' })
       setShipQuery('')
       await load(false)
       setSel(created.id)
@@ -1176,6 +1199,7 @@ export default function Manifest({ token, selectId, lang }) {
           {scope === 'closed' && <span style={{ fontSize: 11.5, color: '#6C82A6' }}>{T.lastN(CLOSED_LIMIT)}</span>}
           {m && chip(ESTADOS[m.estado] || m.estado, TONE[MANIFEST_TONE[m.estado]] || TONE.neutral)}
           {m && (m.tipo === 'masivo' ? chip(bulkLabel(m), TONE.warn || TONE.neutral) : chip(T.localTag, TONE.neutral))}
+          {m && chip(m.ruta === 'directo' ? T.routeDirect : T.routeHub, TONE.neutral)}
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {btn(T.newManifest, false, false, () => setCreate(c => ({ ...c, open: !c.open })))}
             {btn(T.assign, true, !isEditable, () => { setAssign(a => ({ ...a, open: !a.open })); loadDrivers() })}

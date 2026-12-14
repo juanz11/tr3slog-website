@@ -23,6 +23,8 @@ export const appI18n = {
       newRequest: 'Nueva solicitud de conductor',
       newRequestClient: 'Nueva solicitud de cliente',
       newRequestSub: '{n} solicitud(es) pendiente(s) por revisar',
+      newShipment: 'Nuevos envíos por manifestar',
+      newShipmentSub: '{n} envío(s) nuevo(s) sin manifiesto · programa su recogida',
     },
     navC: {
       dashboard: 'Panel',
@@ -765,6 +767,8 @@ export const appI18n = {
       newRequest: 'New driver request',
       newRequestClient: 'New client request',
       newRequestSub: '{n} pending request(s) to review',
+      newShipment: 'New shipments to manifest',
+      newShipmentSub: '{n} new shipment(s) without a manifest · schedule the pickup',
     },
     navC: {
       dashboard: 'Dashboard',
@@ -1478,6 +1482,8 @@ export const appI18n = {
       newRequest: '新的司机请求',
       newRequestClient: '新的客户请求',
       newRequestSub: '{n} 条待审核请求',
+      newShipment: '待加入清单的新货件',
+      newShipmentSub: '{n} 个新货件尚无清单 · 请安排取件',
     },
     navC: {
       dashboard: '面板',

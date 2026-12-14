@@ -109,6 +109,7 @@ export const es = {
     proofPending: 'Pendiente',
     timeline: [
       { label: 'Orden recibida', time: '27 Jul, 8:00 AM', place: 'Sistema' },
+      { label: 'Recogida programada', time: '27 Jul, 8:30 AM', place: 'Operaciones' },
       { label: 'Recolectado', time: '27 Jul, 9:15 AM', place: 'Almacén origen' },
       { label: 'En tránsito', time: '28 Jul, 6:00 AM', place: 'Carretera PR-52' },
       { label: 'En centro de distribución', time: '29 Jul, 2:00 PM', place: 'San Juan, PR' },
@@ -477,6 +478,7 @@ export const en = {
     proofPending: 'Pending',
     timeline: [
       { label: 'Order received', time: 'Jul 27, 8:00 AM', place: 'System' },
+      { label: 'Pickup scheduled', time: 'Jul 27, 8:30 AM', place: 'Operations' },
       { label: 'Picked up', time: 'Jul 27, 9:15 AM', place: 'Origin warehouse' },
       { label: 'In transit', time: 'Jul 28, 6:00 AM', place: 'PR-52 Highway' },
       { label: 'At distribution center', time: 'Jul 29, 2:00 PM', place: 'San Juan, PR' },
@@ -845,6 +847,7 @@ export const zhCN = {
     proofPending: '待定',
     timeline: [
       { label: '订单已接收', time: '7月27日，上午8:00', place: '系统' },
+      { label: '已安排取件', time: '7月27日，上午8:30', place: '运营' },
       { label: '已取件', time: '7月27日，上午9:15', place: '发货仓库' },
       { label: '运输中', time: '7月28日，上午6:00', place: 'PR-52公路' },
       { label: '到达配送中心', time: '7月29日，下午2:00', place: '圣胡安，PR' },

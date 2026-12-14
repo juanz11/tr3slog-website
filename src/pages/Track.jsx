@@ -59,7 +59,7 @@ export default function Track({ t }) {
   }, [trackState, shownCode, hasShipment])
 
   const statusLabels = { pending: 'Pendiente', processing: 'En proceso', approved: 'Aprobada', rejected: 'Rechazada' }
-  const shipStatusLabels = { pending: 'Solicitud recibida', assigned: 'Asignado', in_transit: 'En tránsito', transit: 'En tránsito', out_for_delivery: 'En ruta de entrega', delivered: 'Entregada', entregado: 'Entregada', incident: 'Incidencia' }
+  const shipStatusLabels = { pending: 'Solicitud recibida', assigned: 'Recogida programada', picked_up: 'Mercancía recibida', in_hub: 'En procesamiento', in_transit: 'En tránsito', transit: 'En tránsito', out_for_delivery: 'En ruta de entrega', delivered: 'Entregada', entregado: 'Entregada', incident: 'Incidencia' }
 
   const dateLocale = () => {
     if (t.label === 'EN') return 'en-US'
@@ -115,10 +115,13 @@ export default function Track({ t }) {
     trackFacts.push({ l: t.trk.created || 'Creado', v: fmtDate(creationDate) })
   }
 
-  const SHIP_STEP = { pending: 0, assigned: 0, picked_up: 1, in_hub: 3, in_transit: 2, transit: 2, out_for_delivery: 3, delivered: 4, entregado: 4, incident: 4 }
-  const current = shipment ? (SHIP_STEP[shipment.status] ?? 0) : 3
+  const SHIP_STEP = { pending: 0, assigned: 1, picked_up: 2, in_transit: 3, transit: 3, in_hub: 4, out_for_delivery: 4, delivered: 5, entregado: 5, incident: 5 }
+  const HUB_STEP = 4
+  const isDirectRoute = shipment?.route_type === 'directo'
+  const current = shipment ? (SHIP_STEP[shipment.status] ?? 0) : 4
   const timelineOffsets = [
     { d: 0, h: 8, m: 0 },
+    { d: 0, h: 8, m: 30 },
     { d: 0, h: 9, m: 15 },
     { d: 1, h: 6, m: 0 },
     { d: 2, h: 14, m: 0 },
@@ -140,7 +143,7 @@ export default function Track({ t }) {
     ring: i <= current ? 'rgba(8,124,240,.18)' : '#DCE6F5',
     line: i < current ? '#087CF0' : '#DCE6F5',
     fg: i <= current ? '#001B45' : '#8B9DBA',
-  }))
+  })).filter((s, i) => !(isDirectRoute && i === HUB_STEP))
 
   return (
     <div>

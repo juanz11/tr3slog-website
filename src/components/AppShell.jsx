@@ -93,6 +93,9 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
   const [pendingRequests, setPendingRequests] = React.useState(0)
   const [pendingReturns, setPendingReturns] = React.useState(0)
   const [requestToast, setRequestToast] = React.useState(0)
+  const [unmanifested, setUnmanifested] = React.useState(0)
+  const [manifestToast, setManifestToast] = React.useState(0)
+  const maniSeenRef = React.useRef(null)
   const [requestKinds, setRequestKinds] = React.useState({ same_day: 0, driver: 0 })
   const [navTick, setNavTick] = React.useState(0)
   const [agentCompany, setAgentCompany] = React.useState('')
@@ -103,6 +106,12 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
     reqSeenRef.current = n
     try { localStorage.setItem('tr3slog-req-seen', String(n)) } catch (e) {}
     setRequestToast(0)
+  }
+
+  const markManifestSeen = () => {
+    maniSeenRef.current = unmanifested
+    try { localStorage.setItem('tr3slog-unmani-seen', String(unmanifested)) } catch (e) {}
+    setManifestToast(0)
   }
 
   const goSection = (k) => {
@@ -116,6 +125,7 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
     setHquery('')
     setOpenShipmentId(null)
     if (k === 'requests') markRequestsSeen()
+    if (k === 'manifest') markManifestSeen()
   }
 
   React.useEffect(() => {
@@ -173,6 +183,19 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
         }
         setPendingRequests(count)
       } catch (e) {}
+      try {
+        const um = await api.getUnmanifestedCount(token)
+        const n = um?.count ?? 0
+        if (maniSeenRef.current === null) {
+          try { maniSeenRef.current = Number(localStorage.getItem('tr3slog-unmani-seen') || '0') } catch (e) { maniSeenRef.current = 0 }
+        }
+        if (n < maniSeenRef.current) {
+          maniSeenRef.current = n
+          try { localStorage.setItem('tr3slog-unmani-seen', String(n)) } catch (e) {}
+        }
+        if (n > maniSeenRef.current) setManifestToast(n - maniSeenRef.current)
+        setUnmanifested(n)
+      } catch (e) {}
       if (isAdmin || isFinance) {
         try {
           const data = await api.getPendingReturnsCount(token)
@@ -186,6 +209,12 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
     const interval = setInterval(fetchCount, 30000)
     return () => clearInterval(interval)
   }, [token, isOperations, isOpsSupervisor, isAdmin, isAdminRole, isFinance])
+
+  React.useEffect(() => {
+    if (!manifestToast) return
+    const t = setTimeout(() => setManifestToast(0), 8000)
+    return () => clearTimeout(t)
+  }, [manifestToast])
 
   React.useEffect(() => {
     if (!requestToast) return
@@ -256,6 +285,16 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
             >
               <NavIcon name={k} color={k === activeKey ? '#fff' : '#6C82A6'} />
               <span>{nav[k]}</span>
+              {k === 'manifest' && unmanifested > 0 && (
+                <span title={app.shell.newShipment} style={{
+                  marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px',
+                  borderRadius: 100, background: '#C0392B', color: '#fff',
+                  fontSize: 11, fontWeight: 700, display: 'inline-flex',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {unmanifested}
+                </span>
+              )}
               {k === 'requests' && pendingRequests > 0 && (
                 <span style={{
                   marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px',
@@ -289,6 +328,16 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
           >
             <NavIcon name={k} color={on ? '#fff' : '#6C82A6'} />
             <span>{nav[k]}</span>
+            {k === 'manifest' && unmanifested > 0 && (
+              <span title={app.shell.newShipment} style={{
+                marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px',
+                borderRadius: 100, background: '#C0392B', color: '#fff',
+                fontSize: 11, fontWeight: 700, display: 'inline-flex',
+                alignItems: 'center', justifyContent: 'center',
+              }}>
+                {unmanifested}
+              </span>
+            )}
             {k === 'requests' && pendingRequests > 0 && (
               <span style={{
                 marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px',
@@ -477,6 +526,33 @@ export default function AppShell({ user, lang, langs, setLang, onLogout, onUserU
           )}
         </main>
       </div>
+
+      {manifestToast > 0 && (
+        <button
+          onClick={() => { setOpenManifestId(null); setActiveKey('manifest'); markManifestSeen() }}
+          style={{
+            position: 'fixed', bottom: requestToast > 0 ? 96 : 24, right: 24, zIndex: 200,
+            display: 'flex', alignItems: 'center', gap: 12,
+            padding: '14px 18px', border: 'none', borderRadius: 12,
+            background: '#001B45', color: '#fff', cursor: 'pointer',
+            boxShadow: '0 12px 32px rgba(0,27,69,.35)', font: 'inherit', textAlign: 'left',
+          }}
+        >
+          <span style={{
+            width: 34, height: 34, borderRadius: 10, background: '#087CF0',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto',
+          }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            </svg>
+          </span>
+          <span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{app.shell.newShipment || 'Nuevos envíos por manifestar'}</span>
+            <span style={{ display: 'block', fontSize: 12, color: '#C6D6EF' }}>{(app.shell.newShipmentSub || '{n} envío(s) nuevo(s) sin manifiesto').replace('{n}', manifestToast)}</span>
+          </span>
+        </button>
+      )}
 
       {requestToast > 0 && (
         <button

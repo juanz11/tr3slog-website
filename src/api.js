@@ -226,6 +226,10 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  getUnmanifestedCount: (token) => fetch(`${API_URL}/shipments/unmanifested-count`, {
+    headers: headers(token),
+  }).then(handle),
+
   trackShipment: (code) => fetch(`${API_URL}/app/shipments/track/${encodeURIComponent(code)}`, {
     headers: headers(),
   }).then(handle),
