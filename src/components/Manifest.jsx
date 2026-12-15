@@ -88,7 +88,7 @@ const T_ES = {
   bulkCols: ['#', 'Guía', 'Ref. cliente', 'Destinatario', 'Teléfono', 'Dirección', 'Ciudad', 'Manifiesto'],
   localRetry: 'Reintento (manifiesto cerrado sin entregar)',
   localOpen: 'en manifiesto abierto',
-  localCols: ['Guía', 'Fecha', 'Cliente', 'Destinatario', 'Teléfono', 'Dirección', 'Ciudad', 'Destino', 'Servicio', 'Estado', 'Manifiesto'],
+  localCols: ['Guía', 'Fecha', 'Recogida', 'Cliente', 'Destinatario', 'Teléfono', 'Dirección', 'Ciudad', 'Destino', 'Servicio', 'Estado', 'Manifiesto'],
   bulkSplit: 'Desmarque pedidos si quiere repartir la carga en varios manifiestos (uno por camión). Los que ya tienen manifiesto no se pueden volver a incluir.',
   bulkCreate: (n) => `Crear manifiesto (${n})`,
   localTag: 'Local',
@@ -205,7 +205,7 @@ const T_EN = {
   bulkCols: ['#', 'Tracking', 'Client ref.', 'Recipient', 'Phone', 'Address', 'City', 'Manifest'],
   localRetry: 'Retry (manifest closed, not delivered)',
   localOpen: 'in open manifest',
-  localCols: ['Tracking', 'Date', 'Client', 'Recipient', 'Phone', 'Address', 'City', 'Destination', 'Service', 'Status', 'Manifest'],
+  localCols: ['Tracking', 'Date', 'Pickup', 'Client', 'Recipient', 'Phone', 'Address', 'City', 'Destination', 'Service', 'Status', 'Manifest'],
   bulkSplit: 'Uncheck orders to split the import into several manifests (one per truck). Orders already in a manifest cannot be added again.',
   bulkCreate: (n) => `Create manifest (${n})`,
   localTag: 'Local',
@@ -322,7 +322,7 @@ const T_ZH = {
   bulkCols: ['#', '运单号', '客户参考', '收件人', '电话', '地址', '城市', '舱单'],
   localRetry: '重新派送（舱单已关闭未送达）',
   localOpen: '在未关闭舱单中',
-  localCols: ['运单号', '日期', '客户', '收件人', '电话', '地址', '城市', '目的地', '服务', '状态', '舱单'],
+  localCols: ['运单号', '日期', '取件时间', '客户', '收件人', '电话', '地址', '城市', '目的地', '服务', '状态', '舱单'],
   bulkSplit: '取消勾选订单可将批次拆分为多个舱单（每辆车一个）。已在舱单中的订单不能再次加入。',
   bulkCreate: (n) => `创建舱单 (${n})`,
   localTag: '本地',
@@ -514,12 +514,29 @@ export function Barcode({ value, height = 56 }) {
   return <svg width="100%" height={height} viewBox={`0 0 ${x} ${height}`} preserveAspectRatio="none" style={{ display: 'block' }}>{rects}</svg>
 }
 
+const MODE_LABELS = { standard: 'Estándar', express: 'Express', same_day: 'Última milla' }
+const fmtPickup = (date, win) => {
+  const parts = []
+  if (date) {
+    const ymd = String(date).slice(0, 10)
+    const d2 = new Date(`${ymd}T12:00:00`)
+    parts.push(isNaN(d2.getTime()) ? String(date) : d2.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))
+  }
+  if (win) parts.push(win)
+  return parts.join(' · ')
+}
+
 function ShippingLabel({ m, d }) {
   const ped = d.pedido || {}
   const pk = (ped.paquetes || [])[0] || {}
   const code = d.codigoSeguimiento || ''
   const seq = d.secuenciaVisita || 1
   const total = Math.max(1, (m?.detalles || []).length)
+  const modeStr = `${ped.modoEntrega || ''}`.toLowerCase()
+  const svcStr = `${ped.tipoServicio || ''}`
+  const isLastMile = modeStr === 'same_day' || /última milla|ultima milla|last[\s_-]?mile/i.test(svcStr) || (!modeStr && m?.ruta === 'directo')
+  const isExpress = modeStr === 'express' || /express|prioridad/i.test(svcStr)
+  const badgeText = isLastMile ? 'ÚLTIMA MILLA' : (isExpress ? 'EXPRESS' : 'ESTÁNDAR')
   const fragile = !!pk.fragile || (ped.paquetes || []).some(p => p.fragile) || /fr[aá]gil/i.test([ped.notas, pk.contenido, pk.notas].filter(Boolean).join(' '))
   const lbs = pk.peso ?? ped.peso ?? ped.pesoTotal
   const dims = pk.dimensiones || ((pk.largo && pk.ancho && pk.alto) ? `${pk.largo}×${pk.ancho}×${pk.alto}` : null)
@@ -529,7 +546,7 @@ function ShippingLabel({ m, d }) {
     <div style={{ width: 560, maxWidth: '100%', background: '#fff', border: '1px solid #C9D6EA', borderRadius: 6, overflow: 'hidden', fontFamily: 'Arial, sans-serif', color: '#10233F' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', borderBottom: '1px solid #E3EBF7' }}>
         <div style={{ fontFamily: 'Montserrat, sans-serif', fontWeight: 800, fontSize: 20, color: '#001B45' }}>TR3S<span style={{ color: '#087CF0' }}>LOG</span></div>
-        <div style={{ background: '#001B45', color: '#fff', padding: '8px 16px', borderRadius: 4, fontWeight: 800, fontSize: 15, letterSpacing: '.04em', textAlign: 'center' }}>ÚLTIMA MILLA</div>
+        <div style={{ background: '#001B45', color: '#fff', padding: '8px 16px', borderRadius: 4, fontWeight: 800, fontSize: 15, letterSpacing: '.04em', textAlign: 'center' }}>{badgeText}</div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 20px', borderBottom: '1px solid #E3EBF7' }}>
         <div>
@@ -818,13 +835,14 @@ function CreatePanel({ create, setCreate, token, shipments, setShipments, shipQu
                     <td style={ltd}><input type="checkbox" disabled={!ok} checked={checked} onChange={() => toggle(s)} onClick={e => e.stopPropagation()} /></td>
                     <td style={{ ...ltd, fontFamily: 'ui-monospace, Menlo, monospace', fontWeight: 700, fontSize: 12 }}>{s.tracking_number || `ENV-${s.id}`}</td>
                     <td style={ltd}>{s.created_at ? new Date(s.created_at).toLocaleDateString() : '—'}</td>
+                    <td style={{ ...ltd, color: (s.pickup_date || s.pickup_window) ? '#0768C9' : undefined, fontWeight: (s.pickup_date || s.pickup_window) ? 600 : undefined }}>{fmtPickup(s.pickup_date, s.pickup_window) || '—'}</td>
                     <td style={ltd}>{s.client_name || s.sender_name || '—'}</td>
                     <td style={ltd}>{s.recipient_name || '—'}</td>
                     <td style={ltd}>{s.recipient_phone || '—'}</td>
                     <td style={{ ...ltd, whiteSpace: 'normal', minWidth: 180 }}>{s.recipient_address || '—'}</td>
                     <td style={ltd}>{s.recipient_city || '—'}</td>
                     <td style={ltd}>{s.destination || '—'}</td>
-                    <td style={ltd}>{s.service_type || '—'}</td>
+                    <td style={ltd}>{[s.service_type, MODE_LABELS[s.delivery_mode]].filter(Boolean).join(' · ') || '—'}</td>
                     <td style={ltd}>{s.status || '—'}</td>
                     <td style={ltd}>{(() => {
                       const m = s.manifest_detail?.manifest
@@ -1332,7 +1350,7 @@ export default function Manifest({ token, selectId, lang }) {
                 {(selectableShipments || [])
                   .filter(s => !editStops.some(x => x.tracking_code === (s.tracking_number || `ENV-${s.id}`)))
                   .map(s => (
-                    <option key={s.id} value={s.id}>{s.tracking_number || `ENV-${s.id}`} · {s.destination || '—'}{s.recipient_name ? ` · ${s.recipient_name}` : ''}</option>
+                    <option key={s.id} value={s.id}>{s.tracking_number || `ENV-${s.id}`} · {s.destination || '—'}{s.recipient_name ? ` · ${s.recipient_name}` : ''}{(s.pickup_date || s.pickup_window) ? ` · Recogida ${fmtPickup(s.pickup_date, s.pickup_window)}` : ''}</option>
                   ))}
               </select>
               {btn(T.add, false, !editAdd, () => {
@@ -1435,8 +1453,13 @@ export default function Manifest({ token, selectId, lang }) {
                               {chip(DETALLES[d.estado] || d.estado, tone)}
                             </div>
                             <div style={{ fontSize: 12, color: '#6C82A6', marginTop: 3, lineHeight: 1.5 }}>
-                              {[d.pedido?.destinatario, d.pedido?.destino || d.ubicacion].filter(Boolean).join(' · ') || '—'}
+                              {[d.pedido?.destinatario, d.pedido?.destino || d.ubicacion, MODE_LABELS[d.pedido?.modoEntrega]].filter(Boolean).join(' · ') || '—'}
                             </div>
+                            {(d.pedido?.fechaRecogida || d.pedido?.ventanaRecogida) && (
+                              <div style={{ fontSize: 11.5, color: '#0768C9', fontWeight: 600, marginTop: 2 }}>
+                                Recogida: {fmtPickup(d.pedido.fechaRecogida, d.pedido.ventanaRecogida)}
+                              </div>
+                            )}
                           </div>
                         </div>
                       )
@@ -1456,7 +1479,12 @@ export default function Manifest({ token, selectId, lang }) {
                       <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: '#10233F' }}>{d.codigoSeguimiento}</span>
                       {d.pedido && (
                         <div style={{ fontSize: 11.5, color: '#6C82A6', marginTop: 3, lineHeight: 1.5 }}>
-                          {d.pedido.destinatario || '—'}{d.pedido.destino ? ` · ${d.pedido.destino}` : ''}{d.pedido.telefono ? ` · ${d.pedido.telefono}` : ''}
+                          {d.pedido.destinatario || '—'}{d.pedido.destino ? ` · ${d.pedido.destino}` : ''}{d.pedido.telefono ? ` · ${d.pedido.telefono}` : ''}{MODE_LABELS[d.pedido.modoEntrega] ? ` · ${MODE_LABELS[d.pedido.modoEntrega]}` : ''}
+                        </div>
+                      )}
+                      {(d.pedido?.fechaRecogida || d.pedido?.ventanaRecogida) && (
+                        <div style={{ fontSize: 11, color: '#0768C9', fontWeight: 600, marginTop: 2 }}>
+                          Recogida: {fmtPickup(d.pedido.fechaRecogida, d.pedido.ventanaRecogida)}
                         </div>
                       )}
                     </span>
@@ -1595,8 +1623,9 @@ export default function Manifest({ token, selectId, lang }) {
                 <Field l={T.sfEmail} v={ped.email || sh.recipient_email} />
                 <Field l={T.sfSender} v={sh.sender_name} />
                 <Field l={T.sfSenderPhone} v={sh.sender_phone} />
-                <Field l={T.sfService} v={sh.service_type} />
-                <Field l={T.sfMode} v={sh.delivery_mode} />
+                <Field l={T.sfService} v={sh.service_type || ped.tipoServicio} />
+                <Field l={T.sfMode} v={MODE_LABELS[sh.delivery_mode || ped.modoEntrega] || sh.delivery_mode || ped.modoEntrega} />
+                <Field l="Recogida" v={fmtPickup(ped.fechaRecogida || sh.pickup_date, ped.ventanaRecogida || sh.pickup_window)} />
                 <Field l={T.sfPay} v={sh.payment_method} />
                 <Field l={T.sfAmount} v={sh.amount != null ? `$${sh.amount}` : null} />
                 <Field l="Notas" v={ped.notas || sh.notes} />

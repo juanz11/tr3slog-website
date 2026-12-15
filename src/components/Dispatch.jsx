@@ -42,6 +42,16 @@ const driverNameOf = (shipment, drivers) => {
   return shipment.driver_name || (shipment.driver && shipment.driver.name) || (dr && (dr.name || dr.n)) || ''
 }
 
+const MODE_LABELS = { standard: 'Estándar', express: 'Express', same_day: 'Última milla' }
+const fmtService = (s) => [s?.service_type || s?.service, MODE_LABELS[s?.delivery_mode]].filter(Boolean).join(' · ')
+const fmtPickupDate = (date, locale = 'es-ES') => {
+  if (!date) return ''
+  const ymd = String(date).slice(0, 10)
+  const d2 = new Date(`${ymd}T12:00:00`)
+  return isNaN(d2.getTime()) ? String(date) : d2.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+}
+const fmtPickupText = (date, win, locale = 'es-ES') => [fmtPickupDate(date, locale), win].filter(Boolean).join(' · ')
+
 function AssignDriverModal({ d, app, shipment, drivers, busyDrivers, saving, error, onConfirm, onClose }) {
   const a = d.assign
   const [query, setQuery] = React.useState('')
@@ -83,7 +93,14 @@ function AssignDriverModal({ d, app, shipment, drivers, busyDrivers, saving, err
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div>
             <h2 style={{ fontFamily: 'Montserrat, "Noto Sans SC", sans-serif', fontWeight: 700, fontSize: 20, margin: 0, color: '#001B45' }}>{a.title}</h2>
-            <div style={{ fontSize: 12, color: '#6C82A6', marginTop: 4 }}>{shipment.tracking_number || `#${shipment.id}`}</div>
+            <div style={{ fontSize: 12, color: '#6C82A6', marginTop: 4 }}>
+              {[shipment.tracking_number || `#${shipment.id}`, MODE_LABELS[shipment.delivery_mode]].filter(Boolean).join(' · ')}
+            </div>
+            {(shipment.pickup_date || shipment.pickup_window) && (
+              <div style={{ fontSize: 12, color: '#0768C9', fontWeight: 600, marginTop: 4 }}>
+                {d.detail.fields.pickup}: {fmtPickupText(shipment.pickup_date, shipment.pickup_window)}
+              </div>
+            )}
           </div>
           <button onClick={onClose} aria-label={a.cancel} style={{ marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 22, lineHeight: 1, color: '#6C82A6' }}>×</button>
         </div>
@@ -252,7 +269,7 @@ function ShipmentDetail({ d, lang, shipment, drivers, token, app, onClose, onCan
           <div style={secTitle}>{det.sections.general}</div>
           <div style={grid}>
             <DetailField label={f.tracking} value={s.tracking_number || `#${s.id}`} />
-            <DetailField label={f.service} value={s.service_type || s.service} />
+            <DetailField label={f.service} value={fmtService(s)} />
             <DetailField label={f.origin} value={s.origin} />
             <DetailField label={f.destination} value={s.destination} />
             <DetailField label={f.client} value={clientName} />
@@ -308,7 +325,7 @@ function ShipmentDetail({ d, lang, shipment, drivers, token, app, onClose, onCan
           <div style={grid}>
             <DetailField label={f.created} value={fmt(s.created_at)} />
             <DetailField label={f.updated} value={fmt(s.updated_at)} />
-            <DetailField label={f.pickup} value={[fmt(s.pickup_date), s.pickup_window].filter(Boolean).join(' · ')} />
+            <DetailField label={f.pickup} value={fmtPickupText(s.pickup_date, s.pickup_window, locale)} />
             <DetailField label={f.delivered} value={fmt(s.delivered_at || s.manifest_detail?.visited_at || s.stop?.updated_at)} />
           </div>
         </div>
@@ -481,15 +498,7 @@ export default function Dispatch({ app, lang, token, query: externalQuery, onQue
     return s.tracking_number || `#${s.id}`
   }
 
-  const fPickup = (date, win) => {
-    const parts = []
-    if (date) {
-      const d2 = new Date(String(date).includes('T') ? date : `${date}T12:00:00`)
-      parts.push(isNaN(d2.getTime()) ? String(date) : d2.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))
-    }
-    if (win) parts.push(win)
-    return `${d.detail.fields.pickup}: ${parts.join(' · ')}`
-  }
+  const fPickup = (date, win) => `${d.detail.fields.pickup}: ${fmtPickupText(date, win)}`
 
   const advanceStatus = async (shipment, target) => {
     const next = target || NEXT_STATUS[shipment.status]
@@ -688,7 +697,7 @@ export default function Dispatch({ app, lang, token, query: externalQuery, onQue
                     )}
                   </span>
                   <span className="app-table-text">{s.recipient_name || '—'}</span>
-                  <span className="app-table-text">{s.service_type || '—'}</span>
+                  <span className="app-table-text">{fmtService(s) || '—'}</span>
                   <span className="app-status" style={{ background: style.bg, color: style.fg }}>
                     {statusLabel(s.status)}
                   </span>

@@ -54,10 +54,17 @@ function formatDate(date) {
   return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 }
 
+const MODE_LABELS = { standard: 'Estándar', express: 'Express', same_day: 'Última milla' }
+const formatService = (sh, fallback = '') => {
+  const mode = MODE_LABELS[sh.delivery_mode] || ''
+  const svc = sh.service_type || sh.service || fallback
+  return [svc, mode].filter(Boolean).join(' · ')
+}
+
 const buildRow = (sh, statuses) => ({
   id: String(sh.tracking_number || sh.id || sh.guide || ''),
   route: `${getCityCode(sh.origin)} → ${getCityCode(sh.destination)}`,
-  service: sh.service_type || sh.service || '',
+  service: formatService(sh),
   status: statusIndex(sh.status, statuses),
   eta: sh.eta || sh.estimated_delivery || formatDate(sh.created_at) || formatDate(sh.updated_at) || '—',
   parsed_tracking: sh.parsed_tracking || null,
@@ -76,7 +83,7 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
 
   const tracking = shipment.tracking_number || `#${shipment.id}`
   const route = `${shipment.origin || '—'} → ${shipment.destination || '—'}`
-  const service = shipment.service_type || pt.package_type_name || '—'
+  const service = formatService(shipment, pt.package_type_name) || '—'
 
   const created = shipment.created_at ? new Date(shipment.created_at) : null
 

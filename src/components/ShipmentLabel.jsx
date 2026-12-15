@@ -37,7 +37,11 @@ export const ShipmentLabel = React.forwardRef(function ShipmentLabel({ shipment,
   const mani = md?.manifest
   const trk = shipmentTracking(sh)
   const nPkgs = Math.max((sh.packages || []).length || 0, Number(sh.pieces) || 1)
-  const express = /express|prioridad|same_day/i.test(`${sh.service_type || ''} ${sh.delivery_mode || ''}`)
+  const modeStr = `${sh.delivery_mode || ''}`.toLowerCase()
+  const svcStr = `${sh.service_type || ''}`
+  const isLastMile = modeStr === 'same_day' || /última milla|ultima milla|last[\s_-]?mile/i.test(svcStr) || (!modeStr && mani?.route_type === 'directo')
+  const isExpress = modeStr === 'express' || /express|prioridad/i.test(svcStr)
+  const badgeText = isLastMile ? 'ÚLTIMA MILLA' : (isExpress ? 'EXPRESS' : 'ESTÁNDAR')
   const fragile = (sh.packages || []).some((pk) => pk.fragile) || /fr[aá]gil/i.test(`${sh.notes || ''} ${(sh.packages || []).map((pk) => pk.content || '').join(' ')}`)
   const pk0 = (sh.packages || [])[0] || {}
   const weight = sh.weight || (pk0.weight ? `${pk0.weight} ${pk0.weight_unit || 'kg'}` : null)
@@ -56,7 +60,7 @@ export const ShipmentLabel = React.forwardRef(function ShipmentLabel({ shipment,
           <span style={{ fontWeight: 800, letterSpacing: '.1em', color: '#001B45', fontSize: 15 }}>TR3SLOG</span>
         </div>
         <div style={{ background: '#001B45', color: '#fff', padding: '8px 14px', borderRadius: 4, fontWeight: 800, fontSize: 13, letterSpacing: '.04em', textAlign: 'center' }}>
-          {express ? 'EXPRESS' : 'ÚLTIMA MILLA'}
+          {badgeText}
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderBottom: '1px solid #E3EBF7' }}>

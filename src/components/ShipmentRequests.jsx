@@ -140,6 +140,18 @@ const I18N = {
   },
 }
 
+const MODE_LABELS = { standard: 'Estándar', express: 'Express', same_day: 'Última milla' }
+const fmtPickup = (date, win) => {
+  const parts = []
+  if (date) {
+    const ymd = String(date).slice(0, 10)
+    const d2 = new Date(`${ymd}T12:00:00`)
+    parts.push(isNaN(d2.getTime()) ? String(date) : d2.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))
+  }
+  if (win) parts.push(win)
+  return parts.join(' · ')
+}
+
 const TYPE_COLORS = {
   same_day: { bg: 'rgba(8,124,240,.12)', fg: '#0768C9' },
   driver: { bg: '#EEF4FC', fg: '#6C82A6' },
@@ -314,7 +326,14 @@ export default function ShipmentRequests({ app, lang, token }) {
                   return (
                     <tr key={req.id} style={{ borderTop: '1px solid #EDF3FB' }}>
                       <td style={{ padding: '14px 16px', fontWeight: 700 }}>{s.tracking_number || `ENV-${s.id}`}</td>
-                      <td style={{ padding: '14px 16px' }}>{route}</td>
+                      <td style={{ padding: '14px 16px' }}>
+                        {route}
+                        {(s.pickup_date || s.pickup_window) && (
+                          <div style={{ fontSize: 11.5, color: '#0768C9', fontWeight: 600, marginTop: 3 }}>
+                            Recogida: {fmtPickup(s.pickup_date, s.pickup_window)}
+                          </div>
+                        )}
+                      </td>
                       <td style={{ padding: '14px 16px' }}>
                         <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 100, background: typeColor.bg, color: typeColor.fg, fontSize: 12, fontWeight: 700 }}>{d.types[type] || type}</span>
                       </td>
@@ -463,7 +482,10 @@ function DetailModal({ d, app, fmt, entry, onClose }) {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
               <div style={box}><div style={sect}>{d.dRoute}</div><div style={line}>{s.origin || '—'} → {s.destination || '—'}</div></div>
-              <div style={box}><div style={sect}>{d.dService}</div><div style={line}>{[s.service_type, s.delivery_mode].filter(Boolean).join(' · ') || '—'}</div></div>
+              <div style={box}><div style={sect}>{d.dService}</div><div style={line}>{[s.service_type, MODE_LABELS[s.delivery_mode] || s.delivery_mode].filter(Boolean).join(' · ') || '—'}</div></div>
+              {(s.pickup_date || s.pickup_window) && (
+                <div style={box}><div style={sect}>Recogida</div><div style={{ ...line, color: '#0768C9', fontWeight: 600 }}>{fmtPickup(s.pickup_date, s.pickup_window)}</div></div>
+              )}
               <div style={box}><div style={sect}>{d.dAmount}</div><div style={line}>{s.amount != null ? `$${Number(s.amount).toFixed(2)}` : '—'}</div></div>
             </div>
 
