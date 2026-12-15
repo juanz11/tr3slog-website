@@ -6,6 +6,8 @@ import ShipmentLiveMap from './ShipmentLiveMap'
 const STATUS_COLORS = {
   pending: { bg: '#EEF4FC', fg: '#10233F' },
   assigned: { bg: 'rgba(8,124,240,.16)', fg: '#0A4E96' },
+  picked_up: { bg: 'rgba(0,166,150,.12)', fg: '#067A70' },
+  in_hub: { bg: 'rgba(123,63,242,.12)', fg: '#5E2AC7' },
   in_transit: { bg: 'rgba(8,124,240,.1)', fg: '#0768C9' },
   out_for_delivery: { bg: 'rgba(217,154,0,.16)', fg: '#8A6300' },
   delivered: { bg: 'rgba(19,122,69,.12)', fg: '#0F5F36' },
@@ -13,8 +15,10 @@ const STATUS_COLORS = {
 }
 
 const NEXT_STATUS = {
-  pending: 'in_transit',
-  assigned: 'in_transit',
+  pending: 'picked_up',
+  assigned: 'picked_up',
+  picked_up: 'in_hub',
+  in_hub: 'in_transit',
   in_transit: 'out_for_delivery',
   out_for_delivery: 'delivered',
 }
@@ -25,7 +29,7 @@ const ALT_STATUS = {
   failed_attempt: 'returned',
 }
 
-const CANCELLABLE = ['pending', 'assigned', 'in_transit', 'out_for_delivery', 'failed_attempt']
+const CANCELLABLE = ['pending', 'assigned', 'picked_up', 'in_hub', 'in_transit', 'out_for_delivery', 'failed_attempt']
 
 const INACTIVE_STATUSES = ['delivered', 'incident', 'returned', 'cancelled']
 

@@ -23,16 +23,19 @@ const STATUS_TONE = [
   { bg: 'rgba(19,122,69,.12)', fg: '#0F5F36' },
   { bg: '#EEF4FC', fg: '#10233F' },
   { bg: 'rgba(192,57,43,.1)', fg: '#A93226' },
+  { bg: 'rgba(123,63,242,.12)', fg: '#5E2AC7' },
+  { bg: 'rgba(0,166,150,.12)', fg: '#067A70' },
 ]
 
 const STATUS_KEY_MAP = {
   in_transit: 0, transit: 0, 'en tránsito': 0,
   out_for_delivery: 1,
-  in_hub: 5, en_hub: 5,
   delivered: 2, entregado: 2, entregada: 2,
   cancelled: 4, cancelado: 4, cancel_requested: 4,
   pending: 3, assigned: 3, solicitud_recibida: 3,
-  incident: 4, incidencia: 4,
+  incident: 4, incidencia: 4, failed_attempt: 4,
+  in_hub: 5, en_hub: 5,
+  picked_up: 6, recogido: 6,
 }
 
 const statusIndex = (status, statuses) => {
