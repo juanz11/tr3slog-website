@@ -107,7 +107,7 @@ export const ShipmentLabel = React.forwardRef(function ShipmentLabel({ shipment,
         </div>
       </div>
       <div style={{ display: 'flex', gap: 10, padding: '10px 16px', alignItems: 'center' }}>
-        {express && <span style={{ fontSize: 10.5, fontWeight: 800, color: '#A93226' }}>PRIORITARIO</span>}
+        {isExpress && <span style={{ fontSize: 10.5, fontWeight: 800, color: '#A93226' }}>PRIORITARIO</span>}
         {fragile && <span style={{ background: '#C0392B', color: '#fff', padding: '6px 12px', borderRadius: 4, fontSize: 11, fontWeight: 800 }}>FRÁGIL</span>}
         <span style={{ background: '#D99A00', color: '#001B45', padding: '6px 12px', borderRadius: 4, fontSize: 11, fontWeight: 800 }}>FIRMA REQUERIDA</span>
         <span style={{ marginLeft: 'auto', fontSize: 10, color: '#8B9DBA' }}>Escanea el QR · tr3slog.com</span>
