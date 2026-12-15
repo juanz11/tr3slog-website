@@ -87,13 +87,14 @@ function DetailView({ app, shipment, token, onClose, onRefresh }) {
 
   const created = shipment.created_at ? new Date(shipment.created_at) : null
 
+  const isLastMile = shipment.delivery_mode === 'same_day' || shipment.manifest_detail?.manifest?.route_type === 'directo'
   const TIMELINE = [
     { label: 'Solicitud recibida', loc: 'Portal del cliente' },
     { label: 'Conductor asignado', loc: 'Operaciones' },
     { label: 'Mercancía recibida', loc: shipment.origin || '—' },
-    { label: 'En procesamiento', loc: 'Centro de consolidación', hidden: shipment.manifest_detail?.manifest?.route_type === 'directo' },
-    { label: 'En tránsito', loc: `En ruta a ${shipment.destination || '—'}` },
-    { label: 'En ruta de entrega', loc: shipment.destination || '—' },
+    { label: 'En procesamiento', loc: isLastMile ? 'Procesado por el chofer' : 'Centro de consolidación (Hub)' },
+    { label: 'En tránsito', loc: 'Asignado en manifiesto' },
+    { label: 'En ruta de entrega', loc: `Cargado en vehículo · ${shipment.destination || '—'}` },
     { label: 'Entregada', loc: '—' },
     { label: 'Incidencia', loc: '—' },
   ]

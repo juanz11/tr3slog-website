@@ -118,8 +118,6 @@ export default function Track({ t }) {
   const rawStatus = String(shipment?.status || '').toLowerCase()
   const isIncident = ['incident', 'incidencia', 'failed_attempt'].includes(rawStatus)
   const SHIP_STEP = { pending: 0, assigned: 1, picked_up: 2, recogido: 2, in_hub: 3, en_hub: 3, in_transit: 4, transit: 4, out_for_delivery: 5, delivered: 6, entregado: 6, entregada: 6 }
-  const HUB_STEP = 3
-  const isDirectRoute = shipment?.route_type === 'directo'
   const current = shipment ? (isIncident ? 6 : (SHIP_STEP[rawStatus] ?? 0)) : 5
   const timelineOffsets = [
     { d: 0, h: 8, m: 0 },
@@ -151,7 +149,7 @@ export default function Track({ t }) {
       line: i < current ? '#087CF0' : '#DCE6F5',
       fg: isErrStep ? '#C0392B' : (i <= current ? '#001B45' : '#8B9DBA'),
     }
-  }).filter((s, i) => !(isDirectRoute && i === HUB_STEP))
+  })
 
   return (
     <div>

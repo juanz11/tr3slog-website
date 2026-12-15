@@ -110,8 +110,8 @@ export const es = {
     timeline: [
       { label: 'Orden recibida', time: '27 Jul, 8:00 AM', place: 'Sistema' },
       { label: 'Conductor asignado', time: '27 Jul, 8:30 AM', place: 'Operaciones' },
-      { label: 'Recolectado', time: '27 Jul, 9:15 AM', place: 'Almacén origen' },
-      { label: 'En centro de distribución', time: '28 Jul, 6:00 AM', place: 'San Juan, PR' },
+      { label: 'Mercancía recibida', time: '27 Jul, 9:15 AM', place: 'Almacén origen' },
+      { label: 'En procesamiento', time: '28 Jul, 6:00 AM', place: 'Hub / Chofer' },
       { label: 'En tránsito', time: '28 Jul, 2:00 PM', place: 'Carretera PR-52' },
       { label: 'En ruta de entrega', time: '29 Jul, 9:00 AM', place: 'Destino' },
       { label: 'Entregado', time: '—', place: '—' },
@@ -480,8 +480,8 @@ export const en = {
     timeline: [
       { label: 'Order received', time: 'Jul 27, 8:00 AM', place: 'System' },
       { label: 'Driver assigned', time: 'Jul 27, 8:30 AM', place: 'Operations' },
-      { label: 'Picked up', time: 'Jul 27, 9:15 AM', place: 'Origin warehouse' },
-      { label: 'At distribution center', time: 'Jul 28, 6:00 AM', place: 'San Juan, PR' },
+      { label: 'Package received', time: 'Jul 27, 9:15 AM', place: 'Origin warehouse' },
+      { label: 'In processing', time: 'Jul 28, 6:00 AM', place: 'Hub / Driver' },
       { label: 'In transit', time: 'Jul 28, 2:00 PM', place: 'PR-52 Highway' },
       { label: 'Out for delivery', time: 'Jul 29, 9:00 AM', place: 'Destination' },
       { label: 'Delivered', time: '—', place: '—' },
@@ -850,8 +850,8 @@ export const zhCN = {
     timeline: [
       { label: '订单已接收', time: '7月27日，上午8:00', place: '系统' },
       { label: '已分配司机', time: '7月27日，上午8:30', place: '运营' },
-      { label: '已取件', time: '7月27日，上午9:15', place: '发货仓库' },
-      { label: '到达配送中心', time: '7月28日，上午6:00', place: '圣胡安，PR' },
+      { label: '已收件', time: '7月27日，上午9:15', place: '发货仓库' },
+      { label: '处理中', time: '7月28日，上午6:00', place: '集散中心 / 司机' },
       { label: '运输中', time: '7月28日，下午2:00', place: 'PR-52公路' },
       { label: '派送中', time: '7月29日，上午9:00', place: '目的地' },
       { label: '已送达', time: '—', place: '—' },
