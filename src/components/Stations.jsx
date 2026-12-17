@@ -31,7 +31,39 @@ const badge = (tone) => ({
   background: tone.bg, color: tone.fg,
 })
 
-function CompartmentRow({ comp, station, d, units, routes, busy, onStatus, onLink, onRemove }) {
+function CompartmentRow({ comp, station, d, units, routes, drivers, token, busy, onStatus, onLink, onRemove }) {
+  const [codeOpen, setCodeOpen] = React.useState(false)
+  const [codeDriver, setCodeDriver] = React.useState('')
+  const [issued, setIssued] = React.useState(null)
+  const [codeMsg, setCodeMsg] = React.useState('')
+  const [codeBusy, setCodeBusy] = React.useState(false)
+
+  const issue = async () => {
+    if (!codeDriver) return
+    setCodeBusy(true)
+    try {
+      setIssued(await api.issueAccessCode(comp.id, { driver_id: codeDriver }, token))
+      setCodeMsg('')
+    } catch (e) {
+      setIssued(null)
+      setCodeMsg(e?.message || 'Error')
+    } finally {
+      setCodeBusy(false)
+    }
+  }
+
+  const revoke = async () => {
+    setCodeBusy(true)
+    try {
+      const r = await api.revokeAccessCodes(comp.id, token)
+      setIssued(null)
+      setCodeMsg((d.codeRevoked || '{n} revoked').replace('{n}', r.revoked ?? 0))
+    } catch (e) {
+      setCodeMsg(e?.message || 'Error')
+    } finally {
+      setCodeBusy(false)
+    }
+  }
   const [blockReason, setBlockReason] = React.useState('')
   const [blocking, setBlocking] = React.useState(false)
   const isKey = station.type === 'key'
@@ -51,6 +83,7 @@ function CompartmentRow({ comp, station, d, units, routes, busy, onStatus, onLin
   }
 
   return (
+    <>
     <tr>
       <td style={tdStyle}><span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#10233F' }}>{comp.label}</span></td>
       <td style={tdStyle}>
@@ -94,9 +127,42 @@ function CompartmentRow({ comp, station, d, units, routes, busy, onStatus, onLin
         </select>
       </td>
       <td style={{ ...tdStyle, textAlign: 'right' }}>
-        <button onClick={() => onRemove(comp)} disabled={busy === comp.id} style={{ ...btnSm, border: '1px solid #E3B8B1', color: '#A93226' }}>{d.remove}</button>
+        <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <button onClick={() => { setCodeOpen(true); setIssued(null); setCodeMsg('') }} style={{ ...btnSm, border: '1px solid #0A4E96', color: '#0A4E96' }}>{d.issueCode}</button>
+          <button onClick={revoke} disabled={codeBusy} style={{ ...btnSm, border: '1px solid #B07600', color: '#B07600' }}>{d.revokeCodes}</button>
+          <button onClick={() => onRemove(comp)} disabled={busy === comp.id} style={{ ...btnSm, border: '1px solid #E3B8B1', color: '#A93226' }}>{d.remove}</button>
+        </span>
       </td>
     </tr>
+    {codeOpen && (
+      <tr>
+        <td colSpan={4} style={{ ...tdStyle, background: '#F6F9FE' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#10233F' }}>{d.codeTitle} · {comp.label}</span>
+            <select
+              value={codeDriver}
+              onChange={(e) => setCodeDriver(e.target.value)}
+              style={{ ...inputSm, width: 'auto', minWidth: 200, padding: '6px 8px', cursor: 'pointer' }}
+            >
+              <option value="">{d.codeDriverPh}</option>
+              {(drivers || []).map((dr) => <option key={dr.id} value={dr.id}>{dr.text}</option>)}
+            </select>
+            <button onClick={issue} disabled={codeBusy || !codeDriver} style={{ ...btnSm, border: 'none', background: '#0A4E96', color: '#fff' }}>{d.codeIssue}</button>
+            <button onClick={() => setCodeOpen(false)} style={btnSm}>{d.close}</button>
+          </div>
+          {issued && (
+            <div style={{ marginTop: 10, display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#137A45' }}>{d.codeIssued}</span>
+              <span style={{ fontSize: 13, color: '#10233F' }}>{d.codePin}: <b style={{ fontFamily: 'monospace', fontSize: 16 }}>{issued.pin}</b></span>
+              <span style={{ fontSize: 13, color: '#10233F', fontFamily: 'monospace', wordBreak: 'break-all' }}>{d.codeQr}: {issued.qr_payload}</span>
+              {issued.expires_at && <span style={{ fontSize: 12, color: '#8B9DBA' }}>{d.codeExpires}: {new Date(issued.expires_at).toLocaleString()}</span>}
+            </div>
+          )}
+          {codeMsg && <div style={{ marginTop: 8, fontSize: 12.5, color: '#B07600' }}>{codeMsg}</div>}
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
@@ -105,6 +171,7 @@ export default function Stations({ app, token }) {
   const [stations, setStations] = React.useState([])
   const [zones, setZones] = React.useState([])
   const [units, setUnits] = React.useState([])
+  const [driverList, setDriverList] = React.useState([])
   const [routes, setRoutes] = React.useState([])
   const [loading, setLoading] = React.useState(true)
   const [busy, setBusy] = React.useState(null)
@@ -131,7 +198,12 @@ export default function Stations({ app, token }) {
       .catch(() => setZones([]))
     api.getDrivers(token)
       .then((data) => {
-        const list = (Array.isArray(data) ? data : data.data || [])
+        const raw = Array.isArray(data) ? data : data.data || []
+        setDriverList(raw.map((drv) => ({
+          id: drv.user_id || drv.id,
+          text: [drv.name || drv.n, drv.user_id || drv.id].filter(Boolean).join(' · '),
+        })))
+        const list = raw
           .flatMap((drv) => (drv.vehicles || []).map((v) => ({
             id: v.id,
             text: [v.label, v.plate].filter(Boolean).join(' · ') || `#${v.id}`,
@@ -376,6 +448,8 @@ export default function Stations({ app, token }) {
                       d={d}
                       units={units}
                       routes={routes}
+                      drivers={driverList}
+                      token={token}
                       busy={busy}
                       onStatus={updateComp}
                       onLink={updateComp}

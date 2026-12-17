@@ -19,6 +19,9 @@ const T_ES = {
   assignShort: 'Asignar',
   create: 'Crear',
   cancel: 'Cancelar',
+  codesIssued: 'Códigos de locker emitidos',
+  codesIssuedSub: 'Comparte estos PIN con el chofer entrante. Los códigos anteriores quedaron revocados.',
+  close: 'Cerrar',
   print: 'Imprimir',
   tabDigital: 'Vista digital',
   tabPrinted: 'Vista impresa',
@@ -136,6 +139,9 @@ const T_EN = {
   assignShort: 'Assign',
   create: 'Create',
   cancel: 'Cancel',
+  codesIssued: 'Locker codes issued',
+  codesIssuedSub: 'Share these PINs with the incoming driver. Previous codes were revoked.',
+  close: 'Close',
   print: 'Print',
   tabDigital: 'Digital view',
   tabPrinted: 'Print view',
@@ -253,6 +259,9 @@ const T_ZH = {
   assignShort: '分配',
   create: '创建',
   cancel: '取消',
+  codesIssued: '已签发储物柜访问码',
+  codesIssuedSub: '请将这些 PIN 分享给新司机，旧访问码已被撤销。',
+  close: '关闭',
   print: '打印',
   tabDigital: '数字视图',
   tabPrinted: '打印视图',
@@ -900,6 +909,7 @@ export default function Manifest({ token, selectId, lang }) {
   const [toast, setToast] = React.useState('')
   const [drivers, setDrivers] = React.useState(null)
   const [assign, setAssign] = React.useState({ open: false, driverId: '', vehicleId: '', busy: false })
+  const [issuedCodes, setIssuedCodes] = React.useState(null)
   const [create, setCreate] = React.useState({ open: false, code: '', stops: [], busy: false, ruta: 'hub' })
   const [shipments, setShipments] = React.useState([])
   const [shipQuery, setShipQuery] = React.useState('')
@@ -1124,9 +1134,10 @@ export default function Manifest({ token, selectId, lang }) {
     if (!assign.driverId || !assign.vehicleId) { notify(T.pickBoth); return }
     setAssign(a => ({ ...a, busy: true }))
     try {
-      await api.assignManifest(m.id, { driver_id: Number(assign.driverId), vehicle_id: Number(assign.vehicleId) }, token)
+      const res = await api.assignManifest(m.id, { driver_id: Number(assign.driverId), vehicle_id: Number(assign.vehicleId) }, token)
       notify(T.assigned)
       setAssign({ open: false, driverId: '', vehicleId: '', busy: false })
+      if (res?.issued_codes?.length) setIssuedCodes(res.issued_codes)
       await load()
     } catch (e) { notify(e.message) }
     setAssign(a => ({ ...a, busy: false }))
@@ -1634,6 +1645,25 @@ export default function Manifest({ token, selectId, lang }) {
           </div>
         )
       })()}
+
+      {issuedCodes && (
+        <div onClick={() => setIssuedCodes(null)} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(4,17,38,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, padding: '22px 24px', maxWidth: 520, width: '100%', boxShadow: '0 20px 60px rgba(0,27,69,.3)' }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#001B45', marginBottom: 4 }}>{T.codesIssued}</div>
+            <div style={{ fontSize: 12.5, color: '#6C82A6', marginBottom: 14 }}>{T.codesIssuedSub}</div>
+            {issuedCodes.map((c) => (
+              <div key={c.compartment_id} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '10px 0', borderTop: '1px solid #F0F5FB' }}>
+                <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: '#10233F' }}>{c.compartment_label || `#${c.compartment_id}`}</span>
+                <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 17, fontWeight: 800, color: '#0A4E96' }}>{c.pin}</span>
+                {c.expires_at && <span style={{ fontSize: 11.5, color: '#8B9DBA' }}>{new Date(c.expires_at).toLocaleString()}</span>}
+              </div>
+            ))}
+            <div style={{ textAlign: 'right', marginTop: 12 }}>
+              <button onClick={() => setIssuedCodes(null)} style={{ border: '1px solid #DCE6F5', background: '#fff', borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#001B45' }}>{T.close}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div style={{ position: 'fixed', bottom: 24, right: 24, background: '#001B45', color: '#fff', padding: '12px 18px', borderRadius: 11, fontSize: 13, fontWeight: 600, boxShadow: '0 10px 30px rgba(0,27,69,.25)', zIndex: 50 }}>

@@ -22,6 +22,7 @@ import Returns from './Returns'
 import Fleet from './Fleet'
 import Stations from './Stations'
 import LiveTracking from './LiveTracking'
+import ControlCenter from './ControlCenter'
 import Hub, { HubScans } from './Hub'
 import { AdminDashboardScreen } from './AdminConsole'
 import adminDict from '../lib/adminDict'
@@ -776,6 +777,8 @@ function Dashboard({ app, lang, token, shipments, onGo, onOpenShipment, pendingQ
           </div>
         ))}
       </div>
+
+      {isAdmin && <ControlCenter app={app} token={token} />}
 
       <div className="app-split">
         <div className="app-card">

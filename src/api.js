@@ -264,6 +264,14 @@ export const api = {
     headers: headers(token),
   }).then(handle),
 
+  getDispatchBoard: (token) => fetch(`${API_URL}/dispatch-board`, {
+    headers: headers(token),
+  }).then(handle),
+
+  getVehicleInspections: (token) => fetch(`${API_URL}/vehicle-inspections`, {
+    headers: headers(token),
+  }).then(handle),
+
   getClients: (token) => fetch(`${API_URL}/users/clients`, {
     headers: headers(token),
   }).then(handle),
@@ -332,6 +340,36 @@ export const api = {
 
   deleteCompartment: (id, token) => fetch(`${API_URL}/compartments/${id}`, {
     method: 'DELETE',
+    headers: headers(token),
+  }).then(handle),
+
+  issueAccessCode: (compartmentId, data, token) => fetch(`${API_URL}/compartments/${compartmentId}/access-codes`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(data),
+  }).then(handle),
+
+  revokeAccessCodes: (compartmentId, token) => fetch(`${API_URL}/compartments/${compartmentId}/access-codes`, {
+    method: 'DELETE',
+    headers: headers(token),
+  }).then(handle),
+
+  getMessageThreads: (token) => fetch(`${API_URL}/driver-messages/threads`, {
+    headers: headers(token),
+  }).then(handle),
+
+  getDriverMessages: (userId, token) => fetch(`${API_URL}/drivers/${userId}/messages`, {
+    headers: headers(token),
+  }).then(handle),
+
+  sendDriverMessage: (userId, body, token) => fetch(`${API_URL}/drivers/${userId}/messages`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ body }),
+  }).then(handle),
+
+  markDriverThreadRead: (userId, token) => fetch(`${API_URL}/drivers/${userId}/messages/read-all`, {
+    method: 'POST',
     headers: headers(token),
   }).then(handle),
 
